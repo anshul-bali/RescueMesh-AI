@@ -74,7 +74,7 @@ impl OracleRepository {
                         verification_status, content_checksum, normalized_payload_json
                      ) VALUES (
                         :1, :2, :3, :4, :5, :6,
-                        TO_TIMESTAMP_TZ(:7, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF\"Z\"'),
+                        TO_TIMESTAMP_TZ(:7, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'),
                         :8, :9, :10, :11, :12, :13, :14
                      )",
                     &[
@@ -205,7 +205,7 @@ impl OracleRepository {
         self.run_blocking(move |conn| {
             conn.execute(
                 "INSERT INTO SENSOR_READINGS (id, organisation_id, disaster_event_id, sensor_code, metric_name, metric_value, unit, recorded_at)
-                 VALUES (:1, :2, :3, :4, :5, :6, :7, TO_TIMESTAMP_TZ(:8, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF\"Z\"'))",
+                 VALUES (:1, :2, :3, :4, :5, :6, :7, TO_TIMESTAMP_TZ(:8, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'))",
                 &[&id_db, &org_db, &evt_db, &code_db, &metric_db, &value, &unit_db, &ts_db],
             )
             .map_err(map_oracle_error)?;
@@ -344,7 +344,7 @@ impl OracleRepository {
 
             conn.execute(
                 "INSERT INTO AGENT_JOBS (id, organisation_id, agent_run_id, job_type, idempotency_key, payload_json, status, attempts, max_attempts, next_run_at, timeout_at)
-                 VALUES (:1, :2, :3, :4, :5, :6, 'queued', 0, 3, TO_TIMESTAMP_TZ(:7, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF\"Z\"'), TO_TIMESTAMP_TZ(:8, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF\"Z\"'))",
+                 VALUES (:1, :2, :3, :4, :5, :6, 'queued', 0, 3, TO_TIMESTAMP_TZ(:7, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'), TO_TIMESTAMP_TZ(:8, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'))",
                 &[&job_id, &org_id, &run_id, &job_type, &idem, &payload_str, &next_run, &timeout_at],
             )
             .map_err(map_oracle_error)?;
@@ -498,7 +498,7 @@ impl OracleRepository {
         let reason = dead_letter_reason.map(ToString::to_string);
         self.run_blocking(move |conn| {
             conn.execute(
-                "UPDATE AGENT_JOBS SET status = :1, next_run_at = TO_TIMESTAMP_TZ(:2, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF\"Z\"'), dead_letter_reason = :3, updated_at = SYSTIMESTAMP WHERE id = :4",
+                "UPDATE AGENT_JOBS SET status = :1, next_run_at = TO_TIMESTAMP_TZ(:2, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'), dead_letter_reason = :3, updated_at = SYSTIMESTAMP WHERE id = :4",
                 &[&status, &ts, &reason, &job_id],
             )
             .map_err(map_oracle_error)?;
@@ -1137,7 +1137,7 @@ impl OracleRepository {
         self.run_blocking(move |conn| {
             conn.execute(
                 "INSERT INTO EMERGENCY_ALERTS (id, organisation_id, disaster_event_id, title, body, severity, issued_by, expires_at)
-                 VALUES (:1, :2, :3, :4, :5, :6, :7, CASE WHEN :8 IS NOT NULL THEN TO_TIMESTAMP_TZ(:9, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF\"Z\"') ELSE NULL END)",
+                 VALUES (:1, :2, :3, :4, :5, :6, :7, CASE WHEN :8 IS NOT NULL THEN TO_TIMESTAMP_TZ(:9, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM') ELSE NULL END)",
                 &[&id_db, &org_db, &evt_db, &t_db, &b_db, &sv_db, &by_db, &exp_db, &exp_db],
             )
             .map_err(map_oracle_error)?;

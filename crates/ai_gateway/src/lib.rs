@@ -78,7 +78,7 @@ impl Default for AiGatewayConfig {
             groq_api_key: None,
             openrouter_api_key: None,
             gemini_model: "gemini-3.5-flash-lite".to_string(),
-            groq_model: "llama-3.3-70b-versatile".to_string(),
+            groq_model: "openai/gpt-oss-120b".to_string(),
             openrouter_model: "meta-llama/llama-3.3-70b-instruct".to_string(),
             timeout_secs: 15,
             circuit_failure_threshold: 3,

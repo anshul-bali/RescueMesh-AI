@@ -184,7 +184,7 @@ impl AgentOrchestrator {
         logs: &[AiInvocationLog],
     ) {
         for log in logs {
-            let _ = repo
+            if let Err(err) = repo
                 .record_ai_provider_log(
                     run_id,
                     &log.provider,
@@ -196,7 +196,48 @@ impl AgentOrchestrator {
                     &log.status,
                     log.error_message.as_deref(),
                 )
-                .await;
+                .await
+            {
+                tracing::warn!(error = %err, run_id = %run_id, "Failed to persist AI provider log");
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn record_stage_completion(
+        &self,
+        repo: &dyn RescueMeshRepository,
+        run_id: &str,
+        agent_name: &str,
+        step_order: i32,
+        model_label: &str,
+        output_summary: &serde_json::Value,
+        confidence_pct: f64,
+    ) {
+        let mut enriched = output_summary.clone();
+        if let Some(obj) = enriched.as_object_mut() {
+            obj.insert(
+                "model_used".to_string(),
+                serde_json::Value::String(model_label.to_string()),
+            );
+        }
+        if let Err(err) = repo
+            .record_agent_event(
+                run_id,
+                agent_name,
+                step_order,
+                "completed",
+                &enriched,
+                confidence_pct,
+            )
+            .await
+        {
+            tracing::warn!(
+                error = %err,
+                run_id = %run_id,
+                agent = agent_name,
+                "Failed to persist AGENT_EVENTS record"
+            );
         }
     }
 
@@ -284,19 +325,22 @@ impl AgentOrchestrator {
             EvidenceAgent::run(&self.gateway, &sector, evidence_records).await;
         self.persist_ai_logs(repo, &run_id, &ev_logs).await;
         let ev_json = serde_json::to_value(&evidence_out).unwrap_or_default();
-        let _ = repo
-            .record_agent_event(
-                &run_id,
-                "Evidence Agent",
-                1,
-                &format!("completed ({ev_model})"),
-                &ev_json,
-                evidence_out.confidence_pct,
-            )
-            .await;
-        let _ = repo
+        self.record_stage_completion(
+            repo,
+            &run_id,
+            "Evidence Agent",
+            1,
+            &ev_model,
+            &ev_json,
+            evidence_out.confidence_pct,
+        )
+        .await;
+        if let Err(e) = repo
             .record_agent_artifact(&run_id, "evidence_summary", &ev_json)
-            .await;
+            .await
+        {
+            tracing::warn!(error = %e, run_id = %run_id, "Failed to persist evidence artifact");
+        }
         self.emit(&org_id, "agent.evidence.completed", ev_json);
 
         // Stage 2: Preparedness Agent
@@ -315,19 +359,22 @@ impl AgentOrchestrator {
             PreparednessAgent::run(&self.gateway, &evidence_out, &shelters).await;
         self.persist_ai_logs(repo, &run_id, &prep_logs).await;
         let prep_json = serde_json::to_value(&prep_out).unwrap_or_default();
-        let _ = repo
-            .record_agent_event(
-                &run_id,
-                "Preparedness Agent",
-                2,
-                &format!("completed ({prep_model})"),
-                &prep_json,
-                evidence_out.confidence_pct,
-            )
-            .await;
-        let _ = repo
+        self.record_stage_completion(
+            repo,
+            &run_id,
+            "Preparedness Agent",
+            2,
+            &prep_model,
+            &prep_json,
+            evidence_out.confidence_pct,
+        )
+        .await;
+        if let Err(e) = repo
             .record_agent_artifact(&run_id, "preparedness_guidance", &prep_json)
-            .await;
+            .await
+        {
+            tracing::warn!(error = %e, run_id = %run_id, "Failed to persist preparedness artifact");
+        }
         self.emit(&org_id, "agent.preparedness.completed", prep_json);
 
         // Stage 3: Coordination Agent -> Human Approval Checkpoint
@@ -352,16 +399,16 @@ impl AgentOrchestrator {
             CoordinationAgent::run(&self.gateway, &evidence_out, &assist, &teams, &resources).await;
         self.persist_ai_logs(repo, &run_id, &coord_logs).await;
         let coord_json = serde_json::to_value(&coord_out).unwrap_or_default();
-        let _ = repo
-            .record_agent_event(
-                &run_id,
-                "Coordination Agent",
-                3,
-                &format!("completed ({coord_model})"),
-                &coord_json,
-                evidence_out.confidence_pct,
-            )
-            .await;
+        self.record_stage_completion(
+            repo,
+            &run_id,
+            "Coordination Agent",
+            3,
+            &coord_model,
+            &coord_json,
+            evidence_out.confidence_pct,
+        )
+        .await;
 
         let mut created_proposals = Vec::new();
         for draft in &coord_out.proposed_tasks {
