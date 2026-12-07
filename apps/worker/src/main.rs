@@ -1,5 +1,5 @@
 use rescuemesh_ai_gateway::{AiGatewayClient, AiGatewayConfig};
-use rescuemesh_database::{OracleConfig, OracleRepository};
+use rescuemesh_database::{OracleConfig, OracleRepository, RescueMeshRepository};
 use rescuemesh_orchestration::AgentOrchestrator;
 use rescuemesh_telemetry::init_tracing;
 use rescuemesh_weather::HydroWeatherReading;

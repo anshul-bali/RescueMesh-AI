@@ -4,10 +4,17 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+chrono = { workspace = true }
 rescuemesh-cryptography = { path = "../cryptography" }
 rescuemesh-database = { path = "../database" }
 rescuemesh-domain = { path = "../domain" }
 rescuemesh-security = { path = "../security" }
 serde = { workspace = true }
+serde_json = { workspace = true }
 utoipa = { workspace = true }
 uuid = { workspace = true }
+
+[dev-dependencies]
+data-encoding = { workspace = true }
+rescuemesh-database = { path = "../database", features = ["test-utils"] }
+tokio = { workspace = true }

@@ -19,6 +19,9 @@ pub enum AppError {
     #[error("Conflict: {0}")]
     Conflict(String),
 
+    #[error("Too many requests: {0}")]
+    RateLimited(String),
+
     #[error("Dependency unavailable: {0}")]
     DependencyUnavailable(String),
 
@@ -34,6 +37,7 @@ impl AppError {
             AppError::Forbidden(_) => 403,
             AppError::NotFound(_) => 404,
             AppError::Conflict(_) => 409,
+            AppError::RateLimited(_) => 429,
             AppError::DependencyUnavailable(_) => 503,
             AppError::Internal(_) => 500,
         }
@@ -46,6 +50,7 @@ impl AppError {
             AppError::Forbidden(_) => "FORBIDDEN",
             AppError::NotFound(_) => "NOT_FOUND",
             AppError::Conflict(_) => "CONFLICT",
+            AppError::RateLimited(_) => "RATE_LIMITED",
             AppError::DependencyUnavailable(_) => "DEPENDENCY_UNAVAILABLE",
             AppError::Internal(_) => "INTERNAL_ERROR",
         }
@@ -61,11 +66,14 @@ pub struct ApiErrorResponse {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum UserRole {
     Resident,
     Coordinator,
-    Admin,
+    Administrator,
+    DemoResident,
+    DemoCoordinator,
+    DemoAdministrator,
 }
 
 impl UserRole {
@@ -73,18 +81,42 @@ impl UserRole {
         match self {
             UserRole::Resident => "resident",
             UserRole::Coordinator => "coordinator",
-            UserRole::Admin => "admin",
+            UserRole::Administrator => "administrator",
+            UserRole::DemoResident => "demo_resident",
+            UserRole::DemoCoordinator => "demo_coordinator",
+            UserRole::DemoAdministrator => "demo_administrator",
         }
+    }
+
+    pub fn is_demo(&self) -> bool {
+        matches!(
+            self,
+            UserRole::DemoResident | UserRole::DemoCoordinator | UserRole::DemoAdministrator
+        )
     }
 
     pub fn from_db(value: &str) -> Option<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "resident" => Some(UserRole::Resident),
             "coordinator" => Some(UserRole::Coordinator),
-            "admin" => Some(UserRole::Admin),
+            "administrator" | "admin" => Some(UserRole::Administrator),
+            "demo_resident" => Some(UserRole::DemoResident),
+            "demo_coordinator" => Some(UserRole::DemoCoordinator),
+            "demo_administrator" => Some(UserRole::DemoAdministrator),
             _ => None,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    WarningsRead,
+    AssistanceCreate,
+    ProfileManageOwn,
+    IncidentsRead,
+    ProposalsDecide,
+    OrganisationManageMembers,
+    AuditRead,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
@@ -93,6 +125,58 @@ pub struct PublicUser {
     pub email: String,
     pub full_name: String,
     pub role: UserRole,
+    pub email_verified: bool,
+    pub mfa_enabled: bool,
+    pub organisation_id: Option<String>,
+}
+
+#[derive(Clone, Serialize, Deserialize, ToSchema)]
+pub struct ResidentSensitiveData {
+    pub phone_number: Option<String>,
+    pub medical_notes: Option<String>,
+    pub household_address: Option<String>,
+    pub precise_lat: Option<f64>,
+    pub precise_lon: Option<f64>,
+}
+
+impl std::fmt::Debug for ResidentSensitiveData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ResidentSensitiveData")
+            .field("has_phone", &self.phone_number.is_some())
+            .field("has_medical_notes", &self.medical_notes.is_some())
+            .field("has_address", &self.household_address.is_some())
+            .field(
+                "has_coordinates",
+                &(self.precise_lat.is_some() && self.precise_lon.is_some()),
+            )
+            .finish()
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct UserProfileResponse {
+    pub user: PublicUser,
+    pub sensitive: Option<ResidentSensitiveData>,
+    pub encryption_key_version: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct SessionSummary {
+    pub id: String,
+    pub organisation_id: Option<String>,
+    pub ip_prefix: Option<String>,
+    pub user_agent: Option<String>,
+    pub created_at: String,
+    pub expires_at: String,
+    pub current: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct OrganisationMemberView {
+    pub user_id: String,
+    pub email: String,
+    pub full_name: String,
+    pub org_role: UserRole,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]

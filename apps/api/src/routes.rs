@@ -1,23 +1,37 @@
 use crate::{error::HttpError, openapi::ApiDoc, state::AppState};
 use axum::{
     extract::{FromRequestParts, Path, State},
-    http::{header::AUTHORIZATION, request::Parts, StatusCode},
-    routing::{get, post},
+    http::{
+        header::{AUTHORIZATION, COOKIE, SET_COOKIE},
+        request::Parts,
+        HeaderMap, HeaderValue, Method, StatusCode,
+    },
+    routing::{get, patch, post},
     Json, Router,
 };
 use chrono::Utc;
 use rescuemesh_domain::{
     AppError, AssistanceRequestPayload, AssistanceResponse, AuditLogRecord, IncidentRecord,
-    LivenessResponse, ProposalRecord, PublicUser, ReadinessResponse, ShelterRecord, UserRole,
+    LivenessResponse, OrganisationMemberView, Permission, ProposalRecord, PublicUser,
+    ReadinessResponse, SessionSummary, ShelterRecord, UserProfileResponse,
 };
-use rescuemesh_identity::{AuthSessionResponse, LoginPayload, RegisterPayload};
-use rescuemesh_security::require_roles;
+use rescuemesh_identity::{
+    AddOrgMemberPayload, AuthSessionResponse, EmailChangeRequestPayload, LoginPayload,
+    MfaActivateResponse, MfaEnrollResponse, MfaVerifyPayload, PasskeyLoginFinishPayload,
+    PasskeyRegisterFinishPayload, PasswordResetConfirmPayload, PasswordResetRequestPayload,
+    ProfileUpdatePayload, RegisterPayload, RegisterResponse, VerifyTokenPayload, DEFAULT_ORG_ID,
+};
+use rescuemesh_security::{
+    build_clear_cookie, build_csrf_cookie, build_session_cookie, require_permission, verify_csrf,
+    CSRF_COOKIE_NAME, SESSION_COOKIE_NAME,
+};
 use serde::Serialize;
 use utoipa::{OpenApi, ToSchema};
 
 pub struct AuthPrincipal {
     pub user: PublicUser,
-    pub jti: String,
+    pub session_id: String,
+    pub csrf_secret: String,
 }
 
 impl FromRequestParts<AppState> for AuthPrincipal {
@@ -27,23 +41,96 @@ impl FromRequestParts<AppState> for AuthPrincipal {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let header = parts
+        let mut from_cookie = false;
+        let token = if let Some(auth_hdr) = parts
             .headers
             .get(AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
-            .ok_or_else(|| {
-                HttpError(AppError::Unauthorized(
-                    "Missing Authorization header".to_string(),
-                ))
-            })?;
+            .and_then(|s| s.strip_prefix("Bearer "))
+        {
+            auth_hdr.to_string()
+        } else if let Some(cookie_hdr) = parts.headers.get(COOKIE).and_then(|v| v.to_str().ok()) {
+            from_cookie = true;
+            extract_cookie(cookie_hdr, SESSION_COOKIE_NAME).ok_or_else(|| {
+                HttpError(AppError::Unauthorized("Missing session cookie".to_string()))
+            })?
+        } else {
+            return Err(HttpError(AppError::Unauthorized(
+                "Missing Authorization header or session cookie".to_string(),
+            )));
+        };
 
-        let token = header.strip_prefix("Bearer ").ok_or_else(|| {
-            HttpError(AppError::Unauthorized("Expected Bearer token".to_string()))
-        })?;
+        let session = state.identity.authenticate_session(&token).await?;
 
-        let (user, jti) = state.identity.authenticate_bearer(token).await?;
-        Ok(Self { user, jti })
+        if from_cookie
+            && matches!(
+                parts.method,
+                Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+            )
+        {
+            let provided_csrf = parts
+                .headers
+                .get("x-csrf-token")
+                .and_then(|v| v.to_str().ok());
+            verify_csrf(&session.csrf_secret, provided_csrf)?;
+        }
+
+        Ok(Self {
+            user: session.user,
+            session_id: session.session_id,
+            csrf_secret: session.csrf_secret,
+        })
     }
+}
+
+fn extract_cookie(header: &str, name: &str) -> Option<String> {
+    for part in header.split(';') {
+        let trimmed = part.trim();
+        if let Some((k, v)) = trimmed.split_once('=') {
+            if k.trim() == name {
+                return Some(v.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn session_headers(
+    state: &AppState,
+    session: &AuthSessionResponse,
+) -> Result<HeaderMap, HttpError> {
+    let mut headers = HeaderMap::new();
+    let max_age = state.identity.security().session_ttl_hours * 3600;
+    let secure = state.identity.security().cookie_secure;
+    let sess_cookie = build_session_cookie(&session.session_token, max_age, secure);
+    let csrf_cookie = build_csrf_cookie(&session.csrf_token, max_age, secure);
+    headers.append(
+        SET_COOKIE,
+        HeaderValue::from_str(&sess_cookie)
+            .map_err(|e| HttpError(AppError::Internal(e.to_string())))?,
+    );
+    headers.append(
+        SET_COOKIE,
+        HeaderValue::from_str(&csrf_cookie)
+            .map_err(|e| HttpError(AppError::Internal(e.to_string())))?,
+    );
+    Ok(headers)
+}
+
+fn clear_session_headers(state: &AppState) -> Result<HeaderMap, HttpError> {
+    let mut headers = HeaderMap::new();
+    let secure = state.identity.security().cookie_secure;
+    headers.append(
+        SET_COOKIE,
+        HeaderValue::from_str(&build_clear_cookie(SESSION_COOKIE_NAME, true, secure))
+            .map_err(|e| HttpError(AppError::Internal(e.to_string())))?,
+    );
+    headers.append(
+        SET_COOKIE,
+        HeaderValue::from_str(&build_clear_cookie(CSRF_COOKIE_NAME, false, secure))
+            .map_err(|e| HttpError(AppError::Internal(e.to_string())))?,
+    );
+    Ok(headers)
 }
 
 #[derive(Serialize, ToSchema)]
@@ -76,9 +163,50 @@ pub fn router() -> Router<AppState> {
         .route("/openapi.json", get(openapi_spec))
         .route("/status", get(api_status))
         .route("/auth/register", post(auth_register))
+        .route("/auth/verify-email", post(auth_verify_email))
         .route("/auth/login", post(auth_login))
-        .route("/auth/me", get(auth_me))
         .route("/auth/logout", post(auth_logout))
+        .route("/auth/me", get(auth_me))
+        .route("/auth/sessions", get(auth_sessions))
+        .route("/auth/sessions/{id}/revoke", post(auth_revoke_session))
+        .route("/auth/sessions/revoke-all", post(auth_revoke_all_sessions))
+        .route(
+            "/auth/password-reset/request",
+            post(auth_password_reset_request),
+        )
+        .route(
+            "/auth/password-reset/confirm",
+            post(auth_password_reset_confirm),
+        )
+        .route(
+            "/auth/email-change/request",
+            post(auth_email_change_request),
+        )
+        .route(
+            "/auth/email-change/confirm",
+            post(auth_email_change_confirm),
+        )
+        .route("/auth/mfa/enroll", post(auth_mfa_enroll))
+        .route("/auth/mfa/verify", post(auth_mfa_verify))
+        .route("/auth/mfa/disable", post(auth_mfa_disable))
+        .route(
+            "/auth/passkeys/register/start",
+            post(auth_passkey_register_start),
+        )
+        .route(
+            "/auth/passkeys/register/finish",
+            post(auth_passkey_register_finish),
+        )
+        .route(
+            "/auth/passkeys/login/finish",
+            post(auth_passkey_login_finish),
+        )
+        .route("/identity/profile", get(identity_get_profile))
+        .route("/identity/profile", patch(identity_update_profile))
+        .route(
+            "/orgs/{org_id}/members",
+            get(list_org_members).post(add_org_member),
+        )
         .route("/incidents", get(list_incidents))
         .route("/residents/warnings", get(resident_warnings))
         .route("/residents/assistance", post(submit_assistance))
@@ -181,16 +309,30 @@ pub async fn api_status(State(state): State<AppState>) -> Json<ApiStatusPayload>
     path = "/api/v1/auth/register",
     request_body = RegisterPayload,
     responses(
-        (status = 200, description = "Resident account registered", body = AuthSessionResponse),
+        (status = 200, description = "Resident account registered", body = RegisterResponse),
         (status = 503, description = "Oracle DB unavailable", body = rescuemesh_domain::ApiErrorResponse)
     )
 )]
 pub async fn auth_register(
     State(state): State<AppState>,
     Json(payload): Json<RegisterPayload>,
-) -> Result<Json<AuthSessionResponse>, HttpError> {
-    let session = state.identity.register_resident(payload).await?;
-    Ok(Json(session))
+) -> Result<Json<RegisterResponse>, HttpError> {
+    let res = state.identity.register_resident(payload, None).await?;
+    Ok(Json(res))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/verify-email",
+    request_body = VerifyTokenPayload,
+    responses((status = 200, description = "Email verified"))
+)]
+pub async fn auth_verify_email(
+    State(state): State<AppState>,
+    Json(payload): Json<VerifyTokenPayload>,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    state.identity.verify_email(&payload.token).await?;
+    Ok(Json(serde_json::json!({ "email_verified": true })))
 }
 
 #[utoipa::path(
@@ -199,15 +341,36 @@ pub async fn auth_register(
     request_body = LoginPayload,
     responses(
         (status = 200, description = "Authenticated session", body = AuthSessionResponse),
-        (status = 401, description = "Invalid credentials", body = rescuemesh_domain::ApiErrorResponse)
+        (status = 401, description = "Invalid credentials", body = rescuemesh_domain::ApiErrorResponse),
+        (status = 429, description = "Rate limited / locked", body = rescuemesh_domain::ApiErrorResponse)
     )
 )]
 pub async fn auth_login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<LoginPayload>,
-) -> Result<Json<AuthSessionResponse>, HttpError> {
-    let session = state.identity.login(payload).await?;
-    Ok(Json(session))
+) -> Result<(HeaderMap, Json<AuthSessionResponse>), HttpError> {
+    let ua = headers.get("user-agent").and_then(|v| v.to_str().ok());
+    let session = state.identity.login(payload, ua, None).await?;
+    let cookies = session_headers(&state, &session)?;
+    Ok((cookies, Json(session)))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/logout",
+    responses((status = 200, description = "Session revoked and cookies cleared"))
+)]
+pub async fn auth_logout(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<(HeaderMap, Json<serde_json::Value>), HttpError> {
+    state
+        .identity
+        .logout(&auth.user.id, &auth.session_id)
+        .await?;
+    let cookies = clear_session_headers(&state)?;
+    Ok((cookies, Json(serde_json::json!({ "revoked": true }))))
 }
 
 #[utoipa::path(
@@ -220,16 +383,283 @@ pub async fn auth_me(auth: AuthPrincipal) -> Json<PublicUser> {
 }
 
 #[utoipa::path(
+    get,
+    path = "/api/v1/auth/sessions",
+    responses((status = 200, description = "Active user sessions", body = [SessionSummary]))
+)]
+pub async fn auth_sessions(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<Json<Vec<SessionSummary>>, HttpError> {
+    let list = state
+        .identity
+        .list_sessions(&auth.user.id, &auth.session_id)
+        .await?;
+    Ok(Json(list))
+}
+
+#[utoipa::path(
     post,
-    path = "/api/v1/auth/logout",
+    path = "/api/v1/auth/sessions/{id}/revoke",
+    params(("id" = String, Path, description = "Session ID")),
     responses((status = 200, description = "Session revoked"))
 )]
-pub async fn auth_logout(
+pub async fn auth_revoke_session(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    auth: AuthPrincipal,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    let revoked = state.identity.revoke_session(&auth.user.id, &id).await?;
+    Ok(Json(serde_json::json!({ "revoked": revoked })))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/sessions/revoke-all",
+    responses((status = 200, description = "All user sessions revoked"))
+)]
+pub async fn auth_revoke_all_sessions(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<(HeaderMap, Json<serde_json::Value>), HttpError> {
+    let count = state.identity.revoke_all_sessions(&auth.user.id).await?;
+    let cookies = clear_session_headers(&state)?;
+    Ok((cookies, Json(serde_json::json!({ "revoked_count": count }))))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/password-reset/request",
+    request_body = PasswordResetRequestPayload,
+    responses((status = 200, description = "Reset requested"))
+)]
+pub async fn auth_password_reset_request(
+    State(state): State<AppState>,
+    Json(payload): Json<PasswordResetRequestPayload>,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    let dev_tok = state
+        .identity
+        .request_password_reset(&payload.email)
+        .await?;
+    Ok(Json(serde_json::json!({
+        "accepted": true,
+        "dev_reset_token": dev_tok
+    })))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/password-reset/confirm",
+    request_body = PasswordResetConfirmPayload,
+    responses((status = 200, description = "Password updated and sessions revoked"))
+)]
+pub async fn auth_password_reset_confirm(
+    State(state): State<AppState>,
+    Json(payload): Json<PasswordResetConfirmPayload>,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    state
+        .identity
+        .confirm_password_reset(&payload.token, &payload.new_password)
+        .await?;
+    Ok(Json(serde_json::json!({ "password_reset": true })))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/email-change/request",
+    request_body = EmailChangeRequestPayload,
+    responses((status = 200, description = "Email change verification issued"))
+)]
+pub async fn auth_email_change_request(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+    Json(payload): Json<EmailChangeRequestPayload>,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    let dev_tok = state
+        .identity
+        .request_email_change(&auth.user.id, &payload.new_email)
+        .await?;
+    Ok(Json(serde_json::json!({
+        "requested": true,
+        "dev_email_change_token": dev_tok
+    })))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/email-change/confirm",
+    request_body = VerifyTokenPayload,
+    responses((status = 200, description = "Email updated"))
+)]
+pub async fn auth_email_change_confirm(
+    State(state): State<AppState>,
+    Json(payload): Json<VerifyTokenPayload>,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    let email = state.identity.confirm_email_change(&payload.token).await?;
+    Ok(Json(
+        serde_json::json!({ "email": email, "verified": true }),
+    ))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/mfa/enroll",
+    responses((status = 200, description = "TOTP enrollment initiated", body = MfaEnrollResponse))
+)]
+pub async fn auth_mfa_enroll(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<Json<MfaEnrollResponse>, HttpError> {
+    let res = state.identity.enroll_mfa(&auth.user).await?;
+    Ok(Json(res))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/mfa/verify",
+    request_body = MfaVerifyPayload,
+    responses((status = 200, description = "MFA enabled with single-use recovery codes", body = MfaActivateResponse))
+)]
+pub async fn auth_mfa_verify(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+    Json(payload): Json<MfaVerifyPayload>,
+) -> Result<Json<MfaActivateResponse>, HttpError> {
+    let res = state
+        .identity
+        .verify_and_enable_mfa(&auth.user, &payload.code)
+        .await?;
+    Ok(Json(res))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/mfa/disable",
+    responses((status = 200, description = "MFA disabled"))
+)]
+pub async fn auth_mfa_disable(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<serde_json::Value>, HttpError> {
-    state.identity.logout(auth.jti).await?;
-    Ok(Json(serde_json::json!({ "revoked": true })))
+    state.identity.disable_mfa(&auth.user).await?;
+    Ok(Json(serde_json::json!({ "mfa_enabled": false })))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/passkeys/register/start",
+    responses((status = 200, description = "WebAuthn passkey challenge issued"))
+)]
+pub async fn auth_passkey_register_start(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    let challenge = state
+        .identity
+        .start_passkey_registration(&auth.user)
+        .await?;
+    Ok(Json(serde_json::json!({ "challenge": challenge })))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/passkeys/register/finish",
+    request_body = PasskeyRegisterFinishPayload,
+    responses((status = 200, description = "Passkey stored"))
+)]
+pub async fn auth_passkey_register_finish(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+    Json(payload): Json<PasskeyRegisterFinishPayload>,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    let id = state
+        .identity
+        .finish_passkey_registration(&auth.user, payload)
+        .await?;
+    Ok(Json(serde_json::json!({ "passkey_id": id })))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/passkeys/login/finish",
+    request_body = PasskeyLoginFinishPayload,
+    responses((status = 200, description = "Passkey authenticated", body = AuthSessionResponse))
+)]
+pub async fn auth_passkey_login_finish(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<PasskeyLoginFinishPayload>,
+) -> Result<(HeaderMap, Json<AuthSessionResponse>), HttpError> {
+    let ua = headers.get("user-agent").and_then(|v| v.to_str().ok());
+    let session = state
+        .identity
+        .finish_passkey_login(payload, ua, None)
+        .await?;
+    let cookies = session_headers(&state, &session)?;
+    Ok((cookies, Json(session)))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/identity/profile",
+    responses((status = 200, description = "User profile with decrypted own PII", body = UserProfileResponse))
+)]
+pub async fn identity_get_profile(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<Json<UserProfileResponse>, HttpError> {
+    let profile = state.identity.get_profile(&auth.user).await?;
+    Ok(Json(profile))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/identity/profile",
+    request_body = ProfileUpdatePayload,
+    responses((status = 200, description = "Updated profile", body = UserProfileResponse))
+)]
+pub async fn identity_update_profile(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+    Json(payload): Json<ProfileUpdatePayload>,
+) -> Result<Json<UserProfileResponse>, HttpError> {
+    let profile = state.identity.update_profile(&auth.user, payload).await?;
+    Ok(Json(profile))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/orgs/{org_id}/members",
+    params(("org_id" = String, Path, description = "Organisation ID")),
+    responses((status = 200, description = "Organisation members", body = [OrganisationMemberView]))
+)]
+pub async fn list_org_members(
+    State(state): State<AppState>,
+    Path(org_id): Path<String>,
+    auth: AuthPrincipal,
+) -> Result<Json<Vec<OrganisationMemberView>>, HttpError> {
+    let members = state.identity.list_org_members(&auth.user, &org_id).await?;
+    Ok(Json(members))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/orgs/{org_id}/members",
+    params(("org_id" = String, Path, description = "Organisation ID")),
+    request_body = AddOrgMemberPayload,
+    responses((status = 200, description = "Organisation member added/updated"))
+)]
+pub async fn add_org_member(
+    State(state): State<AppState>,
+    Path(org_id): Path<String>,
+    auth: AuthPrincipal,
+    Json(payload): Json<AddOrgMemberPayload>,
+) -> Result<Json<serde_json::Value>, HttpError> {
+    state
+        .identity
+        .add_org_member(&auth.user, &org_id, payload)
+        .await?;
+    Ok(Json(serde_json::json!({ "updated": true })))
 }
 
 #[utoipa::path(
@@ -241,8 +671,13 @@ pub async fn list_incidents(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<IncidentRecord>>, HttpError> {
-    require_roles(&auth.user.role, &[UserRole::Coordinator, UserRole::Admin])?;
-    let records = state.repo.list_incidents().await?;
+    require_permission(&auth.user.role, Permission::IncidentsRead)?;
+    let org_id = auth
+        .user
+        .organisation_id
+        .as_deref()
+        .unwrap_or(DEFAULT_ORG_ID);
+    let records = state.repo.list_incidents(org_id).await?;
     Ok(Json(records))
 }
 
@@ -253,9 +688,15 @@ pub async fn list_incidents(
 )]
 pub async fn resident_warnings(
     State(state): State<AppState>,
-    _auth: AuthPrincipal,
+    auth: AuthPrincipal,
 ) -> Result<Json<ResidentWarningsPayload>, HttpError> {
-    let shelters = state.repo.list_shelters().await?;
+    require_permission(&auth.user.role, Permission::WarningsRead)?;
+    let org_id = auth
+        .user
+        .organisation_id
+        .as_deref()
+        .unwrap_or(DEFAULT_ORG_ID);
+    let shelters = state.repo.list_shelters(org_id).await?;
     Ok(Json(ResidentWarningsPayload {
         advisory: "Verified Flash Flood Advisory — Sector 7 Lowlands",
         shelters,
@@ -266,21 +707,36 @@ pub async fn resident_warnings(
     post,
     path = "/api/v1/residents/assistance",
     request_body = AssistanceRequestPayload,
-    responses((status = 200, description = "Assistance request persisted", body = AssistanceResponse))
+    responses((status = 200, description = "Assistance request encrypted and persisted", body = AssistanceResponse))
 )]
 pub async fn submit_assistance(
     State(state): State<AppState>,
     auth: AuthPrincipal,
     Json(payload): Json<AssistanceRequestPayload>,
 ) -> Result<Json<AssistanceResponse>, HttpError> {
+    require_permission(&auth.user.role, Permission::AssistanceCreate)?;
     if payload.assistance_type.trim().is_empty() {
         return Err(HttpError(AppError::BadRequest(
             "Assistance type is required".to_string(),
         )));
     }
+    let org_id = auth
+        .user
+        .organisation_id
+        .as_deref()
+        .unwrap_or(DEFAULT_ORG_ID);
+    let plain_json = serde_json::json!({
+        "assistance_type": payload.assistance_type,
+        "household_notes": payload.household_notes,
+    })
+    .to_string();
+    let encrypted = state
+        .identity
+        .encrypt_for_assistance(org_id, &auth.user.id, &plain_json)
+        .await?;
     let res = state
         .repo
-        .create_assistance_request(&auth.user, payload.assistance_type, payload.household_notes)
+        .create_assistance_request(&auth.user, org_id, payload.assistance_type, encrypted)
         .await?;
     Ok(Json(res))
 }
@@ -294,8 +750,13 @@ pub async fn list_proposals(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<ProposalRecord>>, HttpError> {
-    require_roles(&auth.user.role, &[UserRole::Coordinator, UserRole::Admin])?;
-    let proposals = state.repo.list_proposals().await?;
+    require_permission(&auth.user.role, Permission::IncidentsRead)?;
+    let org_id = auth
+        .user
+        .organisation_id
+        .as_deref()
+        .unwrap_or(DEFAULT_ORG_ID);
+    let proposals = state.repo.list_proposals(org_id).await?;
     Ok(Json(proposals))
 }
 
@@ -310,10 +771,15 @@ pub async fn approve_proposal(
     Path(id): Path<String>,
     auth: AuthPrincipal,
 ) -> Result<Json<ProposalRecord>, HttpError> {
-    require_roles(&auth.user.role, &[UserRole::Coordinator, UserRole::Admin])?;
+    require_permission(&auth.user.role, Permission::ProposalsDecide)?;
+    let org_id = auth
+        .user
+        .organisation_id
+        .as_deref()
+        .unwrap_or(DEFAULT_ORG_ID);
     let updated = state
         .repo
-        .decide_proposal(id, &auth.user, "approved")
+        .decide_proposal(org_id, id, &auth.user, "approved")
         .await?;
     Ok(Json(updated))
 }
@@ -329,10 +795,15 @@ pub async fn reject_proposal(
     Path(id): Path<String>,
     auth: AuthPrincipal,
 ) -> Result<Json<ProposalRecord>, HttpError> {
-    require_roles(&auth.user.role, &[UserRole::Coordinator, UserRole::Admin])?;
+    require_permission(&auth.user.role, Permission::ProposalsDecide)?;
+    let org_id = auth
+        .user
+        .organisation_id
+        .as_deref()
+        .unwrap_or(DEFAULT_ORG_ID);
     let updated = state
         .repo
-        .decide_proposal(id, &auth.user, "rejected")
+        .decide_proposal(org_id, id, &auth.user, "rejected")
         .await?;
     Ok(Json(updated))
 }
@@ -346,7 +817,12 @@ pub async fn list_audit_logs(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<AuditLogRecord>>, HttpError> {
-    require_roles(&auth.user.role, &[UserRole::Admin])?;
-    let logs = state.repo.list_audit_logs().await?;
+    require_permission(&auth.user.role, Permission::AuditRead)?;
+    let org_id = auth
+        .user
+        .organisation_id
+        .as_deref()
+        .unwrap_or(DEFAULT_ORG_ID);
+    let logs = state.repo.list_audit_logs(org_id).await?;
     Ok(Json(logs))
 }

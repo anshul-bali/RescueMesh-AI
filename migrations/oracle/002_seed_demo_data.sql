@@ -1,84 +1,71 @@
--- RescueMesh AI — Idempotent Synthetic Demo Seed (002_seed_demo_data.sql)
+-- RescueMesh AI — Roles, Granular Permissions, and Default Synthetic Organisation Seed (002_seed_demo_data.sql)
 
-MERGE INTO rm_incidents dst
+MERGE INTO ROLES dst
 USING (
-    SELECT 'INC-0841' AS id,
-           'Levee Seepage — Sector 7 Bridge' AS title,
-           'Sector 7 — Riverfront' AS sector,
-           'Critical' AS severity,
-           'Swift-Water B4' AS assigned_team,
-           'Verified (94%)' AS verification_label,
-           94 AS confidence_pct,
-           4.82 AS water_level_m,
-           38 AS rainfall_mm_hr,
-           'Confirmed by River Gauge #RG-402 and Field Unit B4 visual check at 02:08 UTC. AI confidence: 94%.' AS evidence_summary
-    FROM DUAL
-    UNION ALL
-    SELECT 'INC-0839',
-           'Substation Flooding — Sector 4 East',
-           'Sector 4 — East',
-           'High',
-           'Grid Crew E2',
-           'Verified (89%)',
-           89,
-           3.45,
-           31,
-           'Telemetry from Substation Meter #SM-112 and Basin Radar Sweep. AI confidence: 89%.'
-    FROM DUAL
-    UNION ALL
-    SELECT 'INC-0836',
-           'Access Road Washout — Route 19',
-           'Lower Basin (All Sectors)',
-           'Advisory',
-           'Transport Unit T1',
-           'Pending Check',
-           76,
-           2.10,
-           24,
-           'Reported by Transport Unit T1 en route to Sector 7. Verification Agent check queued.'
-    FROM DUAL
+    SELECT 'role-resident' AS id, 'resident' AS name, 'Resident preparedness and emergency assistance portal user' AS description, 0 AS is_demo FROM DUAL
+    UNION ALL SELECT 'role-coordinator', 'coordinator', 'Emergency operations coordinator with human-in-the-loop dispatch approval', 0 FROM DUAL
+    UNION ALL SELECT 'role-administrator', 'administrator', 'Platform administrator for RBAC, security audit logs, and telemetry', 0 FROM DUAL
+    UNION ALL SELECT 'role-demo-resident', 'demo_resident', 'Synthetic demonstration resident role', 1 FROM DUAL
+    UNION ALL SELECT 'role-demo-coordinator', 'demo_coordinator', 'Synthetic demonstration coordinator role', 1 FROM DUAL
+    UNION ALL SELECT 'role-demo-administrator', 'demo_administrator', 'Synthetic demonstration administrator role', 1 FROM DUAL
+) src
+ON (dst.name = src.name)
+WHEN NOT MATCHED THEN
+    INSERT (id, name, description, is_demo) VALUES (src.id, src.name, src.description, src.is_demo);
+
+MERGE INTO PERMISSIONS dst
+USING (
+    SELECT 'perm-warnings-read' AS id, 'warnings:read' AS code, 'Read location alerts and shelter availability' AS description FROM DUAL
+    UNION ALL SELECT 'perm-assist-create', 'assistance:create', 'Submit emergency assistance requests' FROM DUAL
+    UNION ALL SELECT 'perm-profile-own', 'profile:manage_own', 'Read and update own encrypted resident profile' FROM DUAL
+    UNION ALL SELECT 'perm-incidents-read', 'incidents:read', 'Inspect active disaster incidents and sensor telemetry' FROM DUAL
+    UNION ALL SELECT 'perm-proposals-decide', 'proposals:decide', 'Approve or reject AI coordination task proposals' FROM DUAL
+    UNION ALL SELECT 'perm-org-members-manage', 'organisation:manage_members', 'Manage organisation members and role bindings' FROM DUAL
+    UNION ALL SELECT 'perm-audit-read', 'audit:read', 'Read security and operational audit logs' FROM DUAL
+) src
+ON (dst.code = src.code)
+WHEN NOT MATCHED THEN
+    INSERT (id, code, description) VALUES (src.id, src.code, src.description);
+
+MERGE INTO ORGANISATIONS dst
+USING (
+    SELECT 'org-lower-basin' AS id, 'lower-basin-ops' AS slug, 'Lower Basin Emergency Operations' AS name, 'regional_agency' AS org_type FROM DUAL
 ) src
 ON (dst.id = src.id)
 WHEN NOT MATCHED THEN
-    INSERT (id, title, sector, severity, assigned_team, verification_label, confidence_pct, water_level_m, rainfall_mm_hr, evidence_summary, is_demo)
-    VALUES (src.id, src.title, src.sector, src.severity, src.assigned_team, src.verification_label, src.confidence_pct, src.water_level_m, src.rainfall_mm_hr, src.evidence_summary, 1);
+    INSERT (id, slug, name, org_type) VALUES (src.id, src.slug, src.name, src.org_type);
 
-MERGE INTO rm_shelters dst
+MERGE INTO DISASTER_EVENTS dst
 USING (
-    SELECT 'SHL-01' AS id, 'Northside Community Hall' AS name, 'Sector 7' AS sector, 1.4 AS distance_km, 142 AS available_beds, 220 AS total_beds, 'Accessible' AS accessibility, 'Open' AS status FROM DUAL
+    SELECT 'evt-inc-0841' AS id, 'org-lower-basin' AS organisation_id, 'INC-0841' AS code, 'Levee Seepage — Sector 7 Bridge' AS title, 'flood' AS hazard_type, 'Sector 7 — Riverfront' AS sector, 'Critical' AS severity, 'active' AS status, 1 AS is_synthetic FROM DUAL
     UNION ALL
-    SELECT 'SHL-02', 'Eastside Civic Centre', 'Sector 4', 2.8, 120, 120, 'Backup power', 'Open' FROM DUAL
+    SELECT 'evt-inc-0839', 'org-lower-basin', 'INC-0839', 'Substation Flooding — Sector 4 East', 'infrastructure', 'Sector 4 — East', 'High', 'active', 1 FROM DUAL
+    UNION ALL
+    SELECT 'evt-inc-0836', 'org-lower-basin', 'INC-0836', 'Access Road Washout — Route 19', 'transport', 'Lower Basin (All Sectors)', 'Advisory', 'monitoring', 1 FROM DUAL
 ) src
 ON (dst.id = src.id)
 WHEN NOT MATCHED THEN
-    INSERT (id, name, sector, distance_km, available_beds, total_beds, accessibility, status)
-    VALUES (src.id, src.name, src.sector, src.distance_km, src.available_beds, src.total_beds, src.accessibility, src.status);
+    INSERT (id, organisation_id, code, title, hazard_type, sector, severity, status, is_synthetic)
+    VALUES (src.id, src.organisation_id, src.code, src.title, src.hazard_type, src.sector, src.severity, src.status, src.is_synthetic);
 
-MERGE INTO rm_agent_proposals dst
+MERGE INTO SHELTERS dst
 USING (
-    SELECT 'PROP-409' AS id,
-           'INC-0841' AS incident_id,
-           'Deploy Swift-Water Unit B4' AS title,
-           'Coordination Agent • 92% confidence' AS agent_label,
-           92 AS confidence_pct,
-           'Urgent' AS urgency,
-           'Pre-position rescue boat to Sector 7 Bridge prior to projected peak inflow at 03:30 UTC. Evidence: #RG-402.' AS description,
-           'Approve Dispatch' AS action_label
-    FROM DUAL
+    SELECT 'shl-01' AS id, 'org-lower-basin' AS organisation_id, 'SHL-01' AS code, 'Northside Community Hall' AS name, 'Sector 7' AS sector, 17.406500 AS latitude, 78.477200 AS longitude, 142 AS available_beds, 220 AS total_beds, 'Accessible' AS accessibility_notes, 'Open' AS status FROM DUAL
     UNION ALL
-    SELECT 'PROP-410',
-           'INC-0841',
-           'Open Eastside Shelter',
-           'Preparedness Agent • 88% confidence',
-           88,
-           'High',
-           'Northside shelter is at 78% occupancy. Activate 120 backup beds at Eastside Civic Hall.',
-           'Approve Activation'
-    FROM DUAL
+    SELECT 'shl-02', 'org-lower-basin', 'SHL-02', 'Eastside Civic Centre', 'Sector 4', 17.392100, 78.510400, 120, 120, 'Backup power', 'Open' FROM DUAL
 ) src
 ON (dst.id = src.id)
 WHEN NOT MATCHED THEN
-    INSERT (id, incident_id, title, agent_label, confidence_pct, urgency, description, action_label, status)
-    VALUES (src.id, src.incident_id, src.title, src.agent_label, src.confidence_pct, src.urgency, src.description, src.action_label, 'pending');
+    INSERT (id, organisation_id, code, name, sector, latitude, longitude, available_beds, total_beds, accessibility_notes, status)
+    VALUES (src.id, src.organisation_id, src.code, src.name, src.sector, src.latitude, src.longitude, src.available_beds, src.total_beds, src.accessibility_notes, src.status);
+
+MERGE INTO SCHEMA_MIGRATIONS dst
+USING (
+    SELECT '001_initial_schema' AS version, 'oracle-v1' AS checksum FROM DUAL
+    UNION ALL SELECT '002_seed_demo_data', 'oracle-v1' FROM DUAL
+) src
+ON (dst.version = src.version)
+WHEN NOT MATCHED THEN
+    INSERT (version, checksum) VALUES (src.version, src.checksum);
 
 COMMIT;

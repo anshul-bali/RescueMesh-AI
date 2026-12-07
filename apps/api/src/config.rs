@@ -41,17 +41,24 @@ impl ApiConfig {
                 .unwrap_or(4),
         };
 
+        let cookie_secure = env::var("COOKIE_SECURE")
+            .map(|v| v == "true" || v == "1")
+            .unwrap_or_else(|_| app_env != "development");
+
         let security = SecurityConfig {
-            jwt_secret: env::var("JWT_SECRET")
-                .unwrap_or_else(|_| "development-only-jwt-secret-replace-me".to_string()),
-            jwt_expiry_minutes: env::var("JWT_EXPIRY_MINUTES")
+            session_ttl_hours: env::var("SESSION_TTL_HOURS")
+                .ok()
+                .and_then(|v| v.parse::<i64>().ok())
+                .unwrap_or(24),
+            cookie_secure,
+            max_failed_logins: env::var("MAX_FAILED_LOGINS")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(5),
+            lockout_minutes: env::var("LOCKOUT_MINUTES")
                 .ok()
                 .and_then(|v| v.parse::<i64>().ok())
                 .unwrap_or(15),
-            refresh_expiry_days: env::var("REFRESH_EXPIRY_DAYS")
-                .ok()
-                .and_then(|v| v.parse::<i64>().ok())
-                .unwrap_or(7),
             turnstile_secret_key: non_empty("TURNSTILE_SECRET_KEY"),
         };
 

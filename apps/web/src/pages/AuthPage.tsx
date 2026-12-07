@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, Radar, SunMoon } from 'lucide-react';
-import { useAuth, type UserRole } from '../lib/auth';
+import { routeForRole, useAuth, type DemoRole } from '../lib/auth';
 import { useTheme } from '../lib/theme';
 import { Button } from '../components/ui/Button';
 
@@ -31,17 +31,19 @@ export function AuthPage() {
     setSubmitting(true);
     setFeedback(null);
     try {
-      const authedUser = registerMode
-        ? await register(email.trim(), password, fullName.trim() || 'RescueMesh Operator', 'resident')
-        : await login(email.trim(), password);
-
-      const destination =
-        authedUser.role === 'admin'
-          ? '/admin'
-          : authedUser.role === 'coordinator'
-            ? '/coordinator'
-            : '/resident';
-      navigate(destination);
+      if (registerMode) {
+        const reg = await register(email.trim(), password, fullName.trim() || 'RescueMesh Resident');
+        setRegisterMode(false);
+        setFeedback({
+          tone: 'info',
+          text: reg.verification_required
+            ? 'Account created in Oracle Database. Verify your email, then sign in.'
+            : 'Account created. Sign in to continue.',
+        });
+      } else {
+        const authedUser = await login(email.trim(), password, mfaCode.trim() || undefined);
+        navigate(routeForRole(authedUser.role));
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Authentication service unreachable';
       setFeedback({
@@ -53,7 +55,7 @@ export function AuthPage() {
     }
   };
 
-  const launchDemo = (role: UserRole, path: string) => {
+  const launchDemo = (role: DemoRole, path: string) => {
     setDemoRole(role);
     navigate(path);
   };
@@ -213,7 +215,7 @@ export function AuthPage() {
                   {submitting
                     ? 'Connecting to Oracle Auth...'
                     : registerMode
-                      ? 'Create Account & Sign In'
+                      ? 'Create Resident Account'
                       : 'Sign In to Workspace'}
                 </Button>
               </form>
@@ -236,7 +238,7 @@ export function AuthPage() {
                   onClick={() =>
                     setFeedback({
                       tone: 'info',
-                      text: 'WebAuthn challenge endpoint awaits Oracle DB session store configuration.',
+                      text: 'WebAuthn passkey login uses /api/v1/auth/passkeys/login/finish with Oracle MFA_CREDENTIALS.',
                     })
                   }
                 >
@@ -263,16 +265,9 @@ export function AuthPage() {
                   <Button
                     variant="secondary"
                     type="button"
-                    onClick={() =>
-                      setFeedback({
-                        tone: 'info',
-                        text: mfaCode.trim()
-                          ? 'TOTP verification connects to Oracle user MFA secrets once enrolled.'
-                          : 'Enter a 6-digit authenticator code first.',
-                      })
-                    }
+                    onClick={() => setActiveTab('signin')}
                   >
-                    Verify MFA
+                    Attach to Sign In
                   </Button>
                 </div>
               </div>
@@ -310,7 +305,7 @@ export function AuthPage() {
                   onClick={() =>
                     setFeedback({
                       tone: 'info',
-                      text: 'Session revocation is enforced via RM_SESSIONS in Oracle Database.',
+                      text: 'Session revocation is enforced via Oracle SESSIONS (/api/v1/auth/sessions/revoke-all).',
                     })
                   }
                   className="p-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-teal"
@@ -335,7 +330,7 @@ export function AuthPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
                 <button
                   type="button"
-                  onClick={() => launchDemo('resident', '/resident')}
+                  onClick={() => launchDemo('demo_resident', '/resident')}
                   className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1 text-left"
                 >
                   <span className="text-label-lg text-light-primary dark:text-dark-primary">Resident Demo</span>
@@ -345,7 +340,7 @@ export function AuthPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => launchDemo('coordinator', '/coordinator')}
+                  onClick={() => launchDemo('demo_coordinator', '/coordinator')}
                   className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1 text-left"
                 >
                   <span className="text-label-lg text-light-primary dark:text-dark-primary">Coordinator Demo</span>
@@ -355,7 +350,7 @@ export function AuthPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => launchDemo('admin', '/admin')}
+                  onClick={() => launchDemo('demo_administrator', '/admin')}
                   className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1 text-left"
                 >
                   <span className="text-label-lg text-light-primary dark:text-dark-primary">Admin Demo</span>

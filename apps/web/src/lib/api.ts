@@ -1,9 +1,19 @@
+export type UserRole =
+  | 'resident'
+  | 'coordinator'
+  | 'administrator'
+  | 'demo_resident'
+  | 'demo_coordinator'
+  | 'demo_administrator';
+
 export interface ApiStatusResponse {
   status: string;
+  app_env: string;
   service: string;
   runtime: string;
   oracle_db: {
     connected: boolean;
+    driver: string;
     status: string;
     detail: string;
   };
@@ -18,25 +28,35 @@ export interface ApiStatusResponse {
 export interface LoginPayload {
   email: string;
   password: string;
+  totp_code?: string;
+  recovery_code?: string;
 }
 
 export interface RegisterPayload {
   email: string;
   password: string;
   full_name: string;
-  role?: 'resident' | 'coordinator' | 'admin';
 }
 
 export interface AuthUser {
   id: string;
   email: string;
   full_name: string;
-  role: 'resident' | 'coordinator' | 'admin';
-  mode: 'authenticated' | 'synthetic_demo';
+  role: UserRole;
+  email_verified: boolean;
+  mfa_enabled: boolean;
+  organisation_id: string | null;
+}
+
+export interface RegisterResponse {
+  user: AuthUser;
+  verification_required: boolean;
+  dev_verification_token?: string | null;
 }
 
 export interface AuthResponse {
-  token: string;
+  session_token: string;
+  csrf_token: string;
   user: AuthUser;
 }
 
@@ -77,33 +97,43 @@ export interface AssistanceResponse {
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '';
-const TOKEN_STORAGE_KEY = 'rescuemesh-auth-token';
+const CSRF_STORAGE_KEY = 'rescuemesh-csrf-token';
 
-export function getStoredToken(): string | null {
-  return typeof window === 'undefined' ? null : window.localStorage.getItem(TOKEN_STORAGE_KEY);
+function readCsrfCookie(): string | null {
+  if (typeof document === 'undefined') return null;
+  for (const part of document.cookie.split(';')) {
+    const [k, v] = part.trim().split('=');
+    if (k === 'rm_csrf' && v) return v;
+  }
+  return window.localStorage.getItem(CSRF_STORAGE_KEY);
 }
 
-export function setStoredToken(token: string | null) {
+export function setCsrfToken(token: string | null) {
   if (typeof window === 'undefined') return;
   if (token) {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    window.localStorage.setItem(CSRF_STORAGE_KEY, token);
   } else {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(CSRF_STORAGE_KEY);
   }
 }
 
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    const csrf = readCsrfCookie();
+    if (csrf) {
+      headers.set('X-CSRF-Token', csrf);
+    }
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: 'include',
     headers,
   });
 
@@ -113,7 +143,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
       const payload = (await response.json()) as { error?: string; message?: string };
       errorMessage = payload.error || payload.message || errorMessage;
     } catch {
-      // Ignore JSON parse error for non-JSON error responses
+      // Ignore JSON parse error
     }
     throw new Error(errorMessage);
   }
@@ -129,9 +159,13 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
   register: (payload: RegisterPayload) =>
-    apiFetch<AuthResponse>('/api/v1/auth/register', {
+    apiFetch<RegisterResponse>('/api/v1/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+  logout: () =>
+    apiFetch<{ revoked: boolean }>('/api/v1/auth/logout', {
+      method: 'POST',
     }),
   getMe: () => apiFetch<AuthUser>('/api/v1/auth/me'),
   getIncidents: () => apiFetch<IncidentRecord[]>('/api/v1/incidents'),

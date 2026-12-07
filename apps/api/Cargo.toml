@@ -9,6 +9,7 @@ chrono = { workspace = true }
 dotenvy = { workspace = true }
 reqwest = { workspace = true }
 rescuemesh-ai-gateway = { path = "../../crates/ai_gateway" }
+rescuemesh-cryptography = { path = "../../crates/cryptography" }
 rescuemesh-database = { path = "../../crates/database" }
 rescuemesh-domain = { path = "../../crates/domain" }
 rescuemesh-identity = { path = "../../crates/identity" }
@@ -24,4 +25,5 @@ utoipa = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+rescuemesh-database = { path = "../../crates/database", features = ["test-utils"] }
 tower = { workspace = true }

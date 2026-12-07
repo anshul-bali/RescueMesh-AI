@@ -3,9 +3,15 @@ name = "rescuemesh-database"
 version.workspace = true
 edition.workspace = true
 
+[features]
+default = []
+test-utils = []
+
 [dependencies]
+async-trait = { workspace = true }
 chrono = { workspace = true }
 oracle = { workspace = true }
 rescuemesh-domain = { path = "../domain" }
+serde = { workspace = true }
 tokio = { workspace = true }
 uuid = { workspace = true }
