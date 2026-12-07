@@ -8,8 +8,16 @@ use crate::{
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use rescuemesh_domain::{
-    AppError, AssistanceResponse, AuditLogRecord, DatabaseHealth, IncidentRecord,
-    OrganisationMemberView, ProposalRecord, PublicUser, SessionSummary, ShelterRecord, UserRole,
+    AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord, AppError,
+    AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, CreateAlertPayload,
+    CreateDisasterEventPayload, CreateResourcePayload, CreateResponseTeamPayload,
+    CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth, DisasterEventDetail,
+    EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord, IngestionProviderStatus,
+    IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord, OrganisationMemberView,
+    OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser, ResponseTeamRecord,
+    RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord, UpdateShelterPayload,
+    UpsertPreparednessPlanPayload, UserRole, VerificationOutcome, VerificationRecordView,
+    WeatherObservationRecord,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -47,6 +55,25 @@ struct State {
     recovery_codes: HashMap<String, Vec<(String, bool)>>,
     org_members: Vec<(String, String, UserRole)>,
     audit_logs: Vec<(String, AuditLogRecord)>,
+    evidence: Vec<NormalizedEvidenceRecord>,
+    sensors: Vec<SensorReadingRecord>,
+    runs: Vec<AgentRunSummary>,
+    jobs: Vec<AgentJobRecord>,
+    agent_events: Vec<AgentEventRecord>,
+    ai_logs: Vec<AiProviderLogRecord>,
+    outbox: Vec<OutboxEventRecord>,
+    events: Vec<DisasterEventDetail>,
+    risk_zones: Vec<RiskZoneRecord>,
+    alerts: Vec<EmergencyAlertRecord>,
+    assistance: Vec<AssistanceRequestSummary>,
+    plans: HashMap<(String, String), PreparednessPlanRecord>,
+    shelters: Vec<(String, ShelterRecord)>,
+    resources: Vec<EmergencyResourceRecord>,
+    teams: Vec<ResponseTeamRecord>,
+    proposals: Vec<(String, ProposalRecord)>,
+    approvals: Vec<(String, String)>,
+    verifications: Vec<VerificationRecordView>,
+    notifications: Vec<NotificationRecord>,
 }
 
 #[derive(Clone, Default)]
@@ -530,40 +557,98 @@ impl RescueMeshRepository for InMemoryTestRepository {
         Ok(())
     }
 
-    async fn list_incidents(&self, _org_id: &str) -> Result<Vec<IncidentRecord>, AppError> {
-        Ok(Vec::new())
+    async fn list_incidents(&self, org_id: &str) -> Result<Vec<IncidentRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .events
+            .iter()
+            .filter(|e| e.organisation_id == org_id)
+            .map(|e| IncidentRecord {
+                id: e.code.clone(),
+                title: e.title.clone(),
+                sector: e.sector.clone(),
+                severity: e.severity.clone(),
+                assigned_team: "Assigned Team".to_string(),
+                verification_label: e.status.clone(),
+                confidence_pct: 92,
+                water_level_m: 4.5,
+                rainfall_mm_hr: 35,
+                evidence_summary: "Recorded in test DISASTER_EVENTS".to_string(),
+            })
+            .collect())
     }
 
-    async fn list_shelters(&self, _org_id: &str) -> Result<Vec<ShelterRecord>, AppError> {
-        Ok(Vec::new())
+    async fn list_shelters(&self, org_id: &str) -> Result<Vec<ShelterRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .shelters
+            .iter()
+            .filter(|(o, _)| o == org_id)
+            .map(|(_, s)| s.clone())
+            .collect())
     }
 
     async fn create_assistance_request(
         &self,
-        _actor: &PublicUser,
-        _org_id: &str,
-        _assistance_type: String,
+        actor: &PublicUser,
+        org_id: &str,
+        assistance_type: String,
         _encrypted_details: String,
     ) -> Result<AssistanceResponse, AppError> {
+        let req_id = format!("REQ-{}", Uuid::new_v4().to_string()[..6].to_uppercase());
+        let now = Utc::now().to_rfc3339();
+        let mut st = self.state.lock().await;
+        st.assistance.push(AssistanceRequestSummary {
+            id: req_id.clone(),
+            organisation_id: org_id.to_string(),
+            user_id: actor.id.clone(),
+            assistance_type,
+            status: "queued".to_string(),
+            assigned_unit: None,
+            created_at: now.clone(),
+            updated_at: now,
+        });
         Ok(AssistanceResponse {
-            request_id: format!("REQ-{}", Uuid::new_v4().to_string()[..6].to_uppercase()),
+            request_id: req_id,
             status: "queued".to_string(),
             message: "Test assistance request recorded".to_string(),
             persisted_to_oracle: false,
         })
     }
 
-    async fn list_proposals(&self, _org_id: &str) -> Result<Vec<ProposalRecord>, AppError> {
-        Ok(Vec::new())
+    async fn list_proposals(&self, org_id: &str) -> Result<Vec<ProposalRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .proposals
+            .iter()
+            .filter(|(o, _)| o == org_id)
+            .map(|(_, p)| p.clone())
+            .collect())
     }
 
     async fn decide_proposal(
         &self,
-        _org_id: &str,
+        org_id: &str,
         task_id: String,
         _actor: &PublicUser,
         decision: &'static str,
     ) -> Result<ProposalRecord, AppError> {
+        let mut st = self.state.lock().await;
+        if let Some((_, prop)) = st
+            .proposals
+            .iter_mut()
+            .find(|(o, p)| o == org_id && p.id == task_id)
+        {
+            prop.status = decision.to_string();
+            let cloned = prop.clone();
+            if decision == "approved" {
+                st.approvals.push((org_id.to_string(), task_id));
+            }
+            return Ok(cloned);
+        }
+        if decision == "approved" {
+            st.approvals.push((org_id.to_string(), task_id.clone()));
+        }
         Ok(ProposalRecord {
             id: task_id,
             title: "Test Task".to_string(),
@@ -584,5 +669,737 @@ impl RescueMeshRepository for InMemoryTestRepository {
             .filter(|(o, _)| o == org_id)
             .map(|(_, l)| l.clone())
             .collect())
+    }
+
+    async fn list_evidence_sources(
+        &self,
+        _org_id: &str,
+    ) -> Result<Vec<IngestionProviderStatus>, AppError> {
+        Ok(vec![
+            IngestionProviderStatus {
+                source_code: "OPEN_METEO".to_string(),
+                source_url: "https://api.open-meteo.com/v1/forecast".to_string(),
+                license_type: "CC-BY-4.0".to_string(),
+                status: "active".to_string(),
+                last_synced_at: None,
+                freshness_seconds: None,
+                last_error: None,
+            },
+            IngestionProviderStatus {
+                source_code: "GDACS".to_string(),
+                source_url: "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
+                    .to_string(),
+                license_type: "Public Humanitarian Open Data".to_string(),
+                status: "active".to_string(),
+                last_synced_at: None,
+                freshness_seconds: None,
+                last_error: None,
+            },
+        ])
+    }
+
+    async fn upsert_evidence_records(
+        &self,
+        records: &[NormalizedEvidenceRecord],
+    ) -> Result<(), AppError> {
+        let mut st = self.state.lock().await;
+        st.evidence.extend(records.iter().cloned());
+        Ok(())
+    }
+
+    async fn list_evidence_records(
+        &self,
+        org_id: &str,
+        limit: usize,
+    ) -> Result<Vec<NormalizedEvidenceRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .evidence
+            .iter()
+            .filter(|e| e.organisation_id == org_id)
+            .rev()
+            .take(limit)
+            .cloned()
+            .collect())
+    }
+
+    async fn insert_sensor_reading(
+        &self,
+        org_id: &str,
+        payload: &IotSensorIngestPayload,
+    ) -> Result<SensorReadingRecord, AppError> {
+        let rec = SensorReadingRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            disaster_event_id: payload.disaster_event_id.clone(),
+            sensor_code: payload.sensor_code.clone(),
+            metric_name: payload.metric_name.clone(),
+            metric_value: payload.metric_value,
+            unit: payload.unit.clone(),
+            recorded_at: payload.observed_at_utc.clone(),
+        };
+        self.state.lock().await.sensors.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn list_weather_observations(
+        &self,
+        _org_id: &str,
+        _limit: usize,
+    ) -> Result<Vec<WeatherObservationRecord>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn enqueue_agent_run_and_job(
+        &self,
+        org_id: &str,
+        disaster_event_id: Option<&str>,
+        idempotency_key: &str,
+        job_type: &str,
+        payload_json: &serde_json::Value,
+        timeout_secs: i64,
+    ) -> Result<(AgentRunSummary, AgentJobRecord, bool), AppError> {
+        let mut st = self.state.lock().await;
+        if let Some(run) = st
+            .runs
+            .iter()
+            .find(|r| {
+                r.organisation_id == org_id && r.idempotency_key.as_deref() == Some(idempotency_key)
+            })
+            .cloned()
+        {
+            if let Some(job) = st.jobs.iter().find(|j| j.agent_run_id == run.id).cloned() {
+                return Ok((run, job, false));
+            }
+        }
+        let now = Utc::now();
+        let run_id = Uuid::new_v4().to_string();
+        let run = AgentRunSummary {
+            id: run_id.clone(),
+            organisation_id: org_id.to_string(),
+            disaster_event_id: disaster_event_id.map(ToString::to_string),
+            trace_id: format!("tr-{}", &run_id[..8]),
+            idempotency_key: Some(idempotency_key.to_string()),
+            status: "queued".to_string(),
+            current_stage: "queued".to_string(),
+            total_latency_ms: 0,
+            error_summary: None,
+            started_at: now.to_rfc3339(),
+            completed_at: None,
+        };
+        let job = AgentJobRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            agent_run_id: run_id,
+            job_type: job_type.to_string(),
+            idempotency_key: idempotency_key.to_string(),
+            payload_json: payload_json.clone(),
+            status: "queued".to_string(),
+            attempts: 0,
+            max_attempts: 3,
+            next_run_at: now.to_rfc3339(),
+            timeout_at: Some((now + chrono::Duration::seconds(timeout_secs.max(30))).to_rfc3339()),
+            dead_letter_reason: None,
+        };
+        st.runs.push(run.clone());
+        st.jobs.push(job.clone());
+        Ok((run, job, true))
+    }
+
+    async fn claim_next_agent_job(
+        &self,
+        _worker_id: &str,
+    ) -> Result<Option<AgentJobRecord>, AppError> {
+        let mut st = self.state.lock().await;
+        let now = Utc::now();
+        for job in &mut st.jobs {
+            if job.status == "queued" {
+                let expired = job
+                    .timeout_at
+                    .as_deref()
+                    .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                    .is_some_and(|dt| dt.with_timezone(&Utc) < now);
+                if expired || job.attempts >= job.max_attempts {
+                    job.status = "dead_letter".to_string();
+                    job.dead_letter_reason =
+                        Some("Exceeded max retries or timeout window".to_string());
+                    continue;
+                }
+                job.status = "running".to_string();
+                job.attempts += 1;
+                return Ok(Some(job.clone()));
+            }
+        }
+        Ok(None)
+    }
+
+    async fn update_agent_run_state(
+        &self,
+        run_id: &str,
+        status: &str,
+        current_stage: &str,
+        latency_ms: i64,
+        error_summary: Option<&str>,
+        completed: bool,
+    ) -> Result<(), AppError> {
+        let mut st = self.state.lock().await;
+        if let Some(r) = st.runs.iter_mut().find(|r| r.id == run_id) {
+            if r.status != "cancelled" {
+                r.status = status.to_string();
+                r.current_stage = current_stage.to_string();
+                r.total_latency_ms = latency_ms;
+                r.error_summary = error_summary.map(ToString::to_string);
+                if completed {
+                    r.completed_at = Some(Utc::now().to_rfc3339());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    async fn complete_or_retry_agent_job(
+        &self,
+        job_id: &str,
+        new_status: &str,
+        next_run_at: DateTime<Utc>,
+        dead_letter_reason: Option<&str>,
+    ) -> Result<(), AppError> {
+        let mut st = self.state.lock().await;
+        if let Some(j) = st.jobs.iter_mut().find(|j| j.id == job_id) {
+            j.status = new_status.to_string();
+            j.next_run_at = next_run_at.to_rfc3339();
+            j.dead_letter_reason = dead_letter_reason.map(ToString::to_string);
+        }
+        Ok(())
+    }
+
+    async fn cancel_agent_run(
+        &self,
+        org_id: &str,
+        run_id: &str,
+        _cancelled_by: &str,
+    ) -> Result<AgentRunSummary, AppError> {
+        let mut st = self.state.lock().await;
+        for j in &mut st.jobs {
+            if j.agent_run_id == run_id {
+                j.status = "cancelled".to_string();
+            }
+        }
+        if let Some(r) = st
+            .runs
+            .iter_mut()
+            .find(|r| r.id == run_id && r.organisation_id == org_id)
+        {
+            r.status = "cancelled".to_string();
+            r.current_stage = "cancelled".to_string();
+            r.completed_at = Some(Utc::now().to_rfc3339());
+            return Ok(r.clone());
+        }
+        Err(AppError::NotFound(format!("Agent run {run_id} not found")))
+    }
+
+    async fn record_agent_event(
+        &self,
+        run_id: &str,
+        agent_name: &str,
+        step_order: i32,
+        status: &str,
+        output_summary: &serde_json::Value,
+        confidence_pct: f64,
+    ) -> Result<(), AppError> {
+        self.state.lock().await.agent_events.push(AgentEventRecord {
+            id: Uuid::new_v4().to_string(),
+            agent_run_id: run_id.to_string(),
+            agent_name: agent_name.to_string(),
+            step_order,
+            status: status.to_string(),
+            output_summary: output_summary.clone(),
+            confidence_pct,
+            created_at: Utc::now().to_rfc3339(),
+        });
+        Ok(())
+    }
+
+    async fn record_ai_provider_log(
+        &self,
+        run_id: &str,
+        provider: &str,
+        model_name: &str,
+        latency_ms: i64,
+        retry_count: i32,
+        prompt_tokens: i32,
+        completion_tokens: i32,
+        status: &str,
+        error_message: Option<&str>,
+    ) -> Result<(), AppError> {
+        self.state.lock().await.ai_logs.push(AiProviderLogRecord {
+            id: Uuid::new_v4().to_string(),
+            agent_run_id: run_id.to_string(),
+            provider: provider.to_string(),
+            model_name: model_name.to_string(),
+            latency_ms,
+            retry_count,
+            prompt_tokens,
+            completion_tokens,
+            status: status.to_string(),
+            error_message: error_message.map(ToString::to_string),
+            created_at: Utc::now().to_rfc3339(),
+        });
+        Ok(())
+    }
+
+    async fn record_agent_artifact(
+        &self,
+        _run_id: &str,
+        _artifact_type: &str,
+        _payload_json: &serde_json::Value,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn list_agent_runs(&self, org_id: &str) -> Result<Vec<AgentRunSummary>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .runs
+            .iter()
+            .filter(|r| r.organisation_id == org_id)
+            .rev()
+            .cloned()
+            .collect())
+    }
+
+    async fn get_agent_run_detail(
+        &self,
+        org_id: &str,
+        run_id: &str,
+    ) -> Result<
+        (
+            AgentRunSummary,
+            Vec<AgentEventRecord>,
+            Vec<AiProviderLogRecord>,
+        ),
+        AppError,
+    > {
+        let st = self.state.lock().await;
+        let run = st
+            .runs
+            .iter()
+            .find(|r| r.id == run_id && r.organisation_id == org_id)
+            .cloned()
+            .ok_or_else(|| AppError::NotFound(format!("Agent run {run_id} not found")))?;
+        let events = st
+            .agent_events
+            .iter()
+            .filter(|e| e.agent_run_id == run_id)
+            .cloned()
+            .collect();
+        let logs = st
+            .ai_logs
+            .iter()
+            .filter(|l| l.agent_run_id == run_id)
+            .cloned()
+            .collect();
+        Ok((run, events, logs))
+    }
+
+    async fn create_proposed_task(
+        &self,
+        org_id: &str,
+        _disaster_event_id: Option<&str>,
+        _team_id: Option<&str>,
+        title: &str,
+        description: &str,
+        priority: &str,
+    ) -> Result<ProposalRecord, AppError> {
+        let prop = ProposalRecord {
+            id: format!("TASK-{}", Uuid::new_v4().to_string()[..8].to_uppercase()),
+            title: title.to_string(),
+            agent: "Coordination Agent".to_string(),
+            confidence_pct: 90,
+            urgency: priority.to_string(),
+            description: description.to_string(),
+            action_label: "Approve Dispatch".to_string(),
+            status: "proposed".to_string(),
+        };
+        self.state
+            .lock()
+            .await
+            .proposals
+            .push((org_id.to_string(), prop.clone()));
+        Ok(prop)
+    }
+
+    async fn enqueue_outbox_event(
+        &self,
+        org_id: Option<&str>,
+        topic: &str,
+        payload: &serde_json::Value,
+    ) -> Result<OutboxEventRecord, AppError> {
+        let rec = OutboxEventRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.map(ToString::to_string),
+            event_topic: topic.to_string(),
+            payload_json: payload.clone(),
+            status: "pending".to_string(),
+            attempts: 0,
+            created_at: Utc::now().to_rfc3339(),
+        };
+        self.state.lock().await.outbox.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn claim_and_dispatch_outbox(&self) -> Result<Vec<OutboxEventRecord>, AppError> {
+        let mut st = self.state.lock().await;
+        let mut dispatched = Vec::new();
+        for ev in &mut st.outbox {
+            if ev.status == "pending" {
+                ev.status = "dispatched".to_string();
+                ev.attempts += 1;
+                dispatched.push(ev.clone());
+            }
+        }
+        Ok(dispatched)
+    }
+
+    async fn list_disaster_events(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<DisasterEventDetail>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .events
+            .iter()
+            .filter(|e| e.organisation_id == org_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn create_disaster_event(
+        &self,
+        org_id: &str,
+        payload: &CreateDisasterEventPayload,
+    ) -> Result<DisasterEventDetail, AppError> {
+        let now = Utc::now().to_rfc3339();
+        let rec = DisasterEventDetail {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            code: payload.code.clone(),
+            title: payload.title.clone(),
+            hazard_type: payload.hazard_type.clone(),
+            sector: payload.sector.clone(),
+            severity: payload.severity.clone(),
+            status: payload
+                .status
+                .clone()
+                .unwrap_or_else(|| "active".to_string()),
+            is_synthetic: payload.is_synthetic.unwrap_or(false),
+            started_at: now.clone(),
+            updated_at: now,
+        };
+        self.state.lock().await.events.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn list_risk_zones(&self, org_id: &str) -> Result<Vec<RiskZoneRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .risk_zones
+            .iter()
+            .filter(|z| z.organisation_id == org_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn create_risk_zone(
+        &self,
+        org_id: &str,
+        payload: &CreateRiskZonePayload,
+    ) -> Result<RiskZoneRecord, AppError> {
+        let rec = RiskZoneRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            disaster_event_id: payload.disaster_event_id.clone(),
+            zone_code: payload.zone_code.clone(),
+            sector: payload.sector.clone(),
+            severity: payload.severity.clone(),
+            geojson_boundary: payload.geojson_boundary.clone(),
+            updated_at: Utc::now().to_rfc3339(),
+        };
+        self.state.lock().await.risk_zones.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn list_alerts(&self, org_id: &str) -> Result<Vec<EmergencyAlertRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .alerts
+            .iter()
+            .filter(|a| a.organisation_id == org_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn create_alert(
+        &self,
+        org_id: &str,
+        issued_by: &str,
+        payload: &CreateAlertPayload,
+    ) -> Result<EmergencyAlertRecord, AppError> {
+        let rec = EmergencyAlertRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            disaster_event_id: payload.disaster_event_id.clone(),
+            title: payload.title.clone(),
+            body: payload.body.clone(),
+            severity: payload.severity.clone(),
+            issued_by: Some(issued_by.to_string()),
+            issued_at: Utc::now().to_rfc3339(),
+            expires_at: payload.expires_at.clone(),
+            is_authoritative: false,
+        };
+        self.state.lock().await.alerts.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn list_assistance_requests(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<AssistanceRequestSummary>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .assistance
+            .iter()
+            .filter(|a| a.organisation_id == org_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn get_preparedness_plan(
+        &self,
+        org_id: &str,
+        user_id: &str,
+    ) -> Result<Option<PreparednessPlanRecord>, AppError> {
+        Ok(self
+            .state
+            .lock()
+            .await
+            .plans
+            .get(&(org_id.to_string(), user_id.to_string()))
+            .cloned())
+    }
+
+    async fn upsert_preparedness_plan(
+        &self,
+        org_id: &str,
+        user_id: &str,
+        payload: &UpsertPreparednessPlanPayload,
+    ) -> Result<PreparednessPlanRecord, AppError> {
+        let rec = PreparednessPlanRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            user_id: user_id.to_string(),
+            household_size: payload.household_size,
+            checklist: payload.checklist.clone(),
+            updated_at: Utc::now().to_rfc3339(),
+        };
+        self.state
+            .lock()
+            .await
+            .plans
+            .insert((org_id.to_string(), user_id.to_string()), rec.clone());
+        Ok(rec)
+    }
+
+    async fn create_shelter(
+        &self,
+        org_id: &str,
+        payload: &CreateShelterPayload,
+    ) -> Result<ShelterRecord, AppError> {
+        let rec = ShelterRecord {
+            id: payload.code.clone(),
+            name: payload.name.clone(),
+            sector: payload.sector.clone(),
+            distance_km: 1.0,
+            available_beds: payload.available_beds,
+            total_beds: payload.total_beds,
+            accessibility: payload
+                .accessibility_notes
+                .clone()
+                .unwrap_or_else(|| "Standard".to_string()),
+            status: payload.status.clone(),
+        };
+        self.state
+            .lock()
+            .await
+            .shelters
+            .push((org_id.to_string(), rec.clone()));
+        Ok(rec)
+    }
+
+    async fn update_shelter(
+        &self,
+        org_id: &str,
+        code: &str,
+        payload: &UpdateShelterPayload,
+    ) -> Result<ShelterRecord, AppError> {
+        let mut st = self.state.lock().await;
+        if let Some((_, s)) = st
+            .shelters
+            .iter_mut()
+            .find(|(o, s)| o == org_id && s.id == code)
+        {
+            if let Some(beds) = payload.available_beds {
+                s.available_beds = beds;
+            }
+            if let Some(ref st_str) = payload.status {
+                s.status = st_str.clone();
+            }
+            if let Some(ref acc) = payload.accessibility_notes {
+                s.accessibility = acc.clone();
+            }
+            return Ok(s.clone());
+        }
+        Err(AppError::NotFound(format!("Shelter {code} not found")))
+    }
+
+    async fn list_resources(&self, org_id: &str) -> Result<Vec<EmergencyResourceRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .resources
+            .iter()
+            .filter(|r| r.organisation_id == org_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn create_resource(
+        &self,
+        org_id: &str,
+        payload: &CreateResourcePayload,
+    ) -> Result<EmergencyResourceRecord, AppError> {
+        let rec = EmergencyResourceRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            resource_code: payload.resource_code.clone(),
+            resource_type: payload.resource_type.clone(),
+            quantity_available: payload.quantity_available,
+            location_sector: payload.location_sector.clone(),
+            status: payload.status.clone(),
+        };
+        self.state.lock().await.resources.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn list_teams(&self, org_id: &str) -> Result<Vec<ResponseTeamRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .teams
+            .iter()
+            .filter(|t| t.organisation_id == org_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn create_team(
+        &self,
+        org_id: &str,
+        payload: &CreateResponseTeamPayload,
+    ) -> Result<ResponseTeamRecord, AppError> {
+        let rec = ResponseTeamRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            team_code: payload.team_code.clone(),
+            team_name: payload.team_name.clone(),
+            capability: payload.capability.clone(),
+            readiness_status: payload.readiness_status.clone(),
+        };
+        self.state.lock().await.teams.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn list_verifications(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<VerificationRecordView>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .verifications
+            .iter()
+            .filter(|v| v.organisation_id == org_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn record_verification(
+        &self,
+        org_id: &str,
+        task_id: Option<&str>,
+        verifier_type: &str,
+        outcome: VerificationOutcome,
+        confidence_pct: f64,
+        notes: &str,
+        follow_ups: &[String],
+    ) -> Result<VerificationRecordView, AppError> {
+        let rec = VerificationRecordView {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            task_id: task_id.map(ToString::to_string),
+            verifier_type: verifier_type.to_string(),
+            outcome,
+            passed: outcome == VerificationOutcome::Verified,
+            confidence_pct,
+            notes: notes.to_string(),
+            follow_up_recommendations: follow_ups.to_vec(),
+            verified_at: Utc::now().to_rfc3339(),
+        };
+        self.state.lock().await.verifications.push(rec.clone());
+        Ok(rec)
+    }
+
+    async fn has_task_approval(&self, org_id: &str, task_id: &str) -> Result<bool, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .approvals
+            .iter()
+            .any(|(o, t)| o == org_id && t == task_id))
+    }
+
+    async fn list_notifications(
+        &self,
+        org_id: &str,
+        user_id: Option<&str>,
+    ) -> Result<Vec<NotificationRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .notifications
+            .iter()
+            .filter(|n| {
+                n.organisation_id == org_id
+                    && (n.user_id.is_none() || n.user_id.as_deref() == user_id)
+            })
+            .cloned()
+            .collect())
+    }
+
+    async fn create_notification(
+        &self,
+        org_id: &str,
+        user_id: Option<&str>,
+        channel: &str,
+        severity: &str,
+        summary: &str,
+    ) -> Result<NotificationRecord, AppError> {
+        let rec = NotificationRecord {
+            id: Uuid::new_v4().to_string(),
+            organisation_id: org_id.to_string(),
+            user_id: user_id.map(ToString::to_string),
+            channel: channel.to_string(),
+            severity: severity.to_string(),
+            summary: summary.to_string(),
+            delivery_status: "queued".to_string(),
+            created_at: Utc::now().to_rfc3339(),
+        };
+        self.state.lock().await.notifications.push(rec.clone());
+        Ok(rec)
     }
 }

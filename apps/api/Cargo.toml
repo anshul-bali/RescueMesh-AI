@@ -12,13 +12,17 @@ rescuemesh-ai-gateway = { path = "../../crates/ai_gateway" }
 rescuemesh-cryptography = { path = "../../crates/cryptography" }
 rescuemesh-database = { path = "../../crates/database" }
 rescuemesh-domain = { path = "../../crates/domain" }
+rescuemesh-evidence = { path = "../../crates/evidence" }
 rescuemesh-identity = { path = "../../crates/identity" }
 rescuemesh-orchestration = { path = "../../crates/orchestration" }
 rescuemesh-security = { path = "../../crates/security" }
 rescuemesh-telemetry = { path = "../../crates/telemetry" }
+rescuemesh-verification = { path = "../../crates/verification" }
+rescuemesh-weather = { path = "../../crates/weather" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
+tokio-stream = { workspace = true }
 tower-http = { workspace = true }
 tracing = { workspace = true }
 utoipa = { workspace = true }

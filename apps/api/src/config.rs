@@ -63,11 +63,7 @@ impl ApiConfig {
             turnstile_secret_key: non_empty("TURNSTILE_SECRET_KEY"),
         };
 
-        let ai_gateway = AiGatewayConfig {
-            gemini_api_key: non_empty("GEMINI_API_KEY"),
-            groq_api_key: non_empty("GROQ_API_KEY"),
-            openrouter_api_key: non_empty("OPENROUTER_API_KEY"),
-        };
+        let ai_gateway = AiGatewayConfig::from_env();
 
         Self {
             app_env,

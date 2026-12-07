@@ -4,5 +4,11 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+rescuemesh-ai-gateway = { path = "../ai_gateway" }
+rescuemesh-domain = { path = "../domain" }
 rescuemesh-weather = { path = "../weather" }
 serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+chrono = { workspace = true }

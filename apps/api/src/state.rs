@@ -3,7 +3,8 @@ use rescuemesh_ai_gateway::AiGatewayClient;
 use rescuemesh_cryptography::EnvelopeKeyManager;
 use rescuemesh_database::{OracleRepository, RescueMeshRepository};
 use rescuemesh_identity::IdentityService;
-use rescuemesh_orchestration::AgentOrchestrator;
+use rescuemesh_orchestration::{AgentOrchestrator, IngestionService};
+use rescuemesh_weather::ConnectorRuntimeConfig;
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -12,6 +13,7 @@ pub struct AppState {
     pub repo: Arc<dyn RescueMeshRepository>,
     pub identity: IdentityService,
     pub orchestrator: Arc<AgentOrchestrator>,
+    pub ingestion: Arc<IngestionService>,
     pub http: reqwest::Client,
 }
 
@@ -39,12 +41,17 @@ impl AppState {
         let http = reqwest::Client::new();
         let gateway = AiGatewayClient::new(config.ai_gateway.clone(), http.clone());
         let orchestrator = Arc::new(AgentOrchestrator::new(gateway));
+        let ingestion = Arc::new(IngestionService::with_default_connectors(
+            http.clone(),
+            ConnectorRuntimeConfig::default(),
+        ));
 
         Self {
             config,
             repo,
             identity,
             orchestrator,
+            ingestion,
             http,
         }
     }

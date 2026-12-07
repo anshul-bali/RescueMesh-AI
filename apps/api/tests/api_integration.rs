@@ -1,6 +1,6 @@
 use axum::{
     body::Body,
-    http::{header::CONTENT_TYPE, Request, StatusCode},
+    http::{header::CONTENT_TYPE, Method, Request, StatusCode},
 };
 use rescuemesh_api::{build_app, config::ApiConfig, state::AppState};
 use rescuemesh_cryptography::EnvelopeKeyManager;
@@ -219,4 +219,310 @@ async fn http_register_login_cookie_csrf_and_rbac_enforcement() {
         .await
         .unwrap();
     assert_eq!(ok_assist_resp.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn disaster_ops_iot_sensors_orchestration_and_sse_auth_enforced() {
+    let state = test_repo_state();
+    let repo = Arc::clone(&state.repo);
+    let app = build_app(state);
+
+    // Unauthenticated SSE stream must return 401
+    let unauth_sse = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/events/stream")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(unauth_sse.status(), StatusCode::UNAUTHORIZED);
+
+    // Register resident & coordinator
+    let res_reg = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/register")
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"email":"res-ops@example.org","password":"StrongPass#99!","full_name":"Ops Resident","role":"resident"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_reg.status(), StatusCode::OK);
+    let res_token = serde_json::from_slice::<serde_json::Value>(
+        &axum::body::to_bytes(res_reg.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap()["dev_verification_token"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let _ = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/verify-email")
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(format!(r#"{{"token":"{res_token}"}}"#)))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let res_login = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/login")
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"email":"res-ops@example.org","password":"StrongPass#99!"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let res_bearer = format!(
+        "Bearer {}",
+        serde_json::from_slice::<serde_json::Value>(
+            &axum::body::to_bytes(res_login.into_body(), usize::MAX)
+                .await
+                .unwrap(),
+        )
+        .unwrap()["session_token"]
+            .as_str()
+            .unwrap()
+    );
+
+    // Resident CANNOT ingest IoT sensors (403)
+    let forbidden_sensor = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/sensors/readings")
+                .header("authorization", &res_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"sensor_code":"RG-1","sector":"Sector 7","metric_name":"water_level_m","metric_value":4.2,"unit":"m","observed_at_utc":"2026-12-07T15:00:00Z"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(forbidden_sensor.status(), StatusCode::FORBIDDEN);
+
+    // Resident CAN save personal preparedness plan
+    let plan_put = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PUT)
+                .uri("/api/v1/preparedness/plan")
+                .header("authorization", &res_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"household_size":3,"checklist":[{"id":"c1","label":"Water 12L","completed":true,"category":"supplies"}]}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(plan_put.status(), StatusCode::OK);
+
+    // Provision coordinator directly via repository + login
+    let coord_hash = rescuemesh_cryptography::hash_password("StrongPass#99!").unwrap();
+    repo.register_user(rescuemesh_database::CreateUserParams {
+        id: uuid::Uuid::new_v4().to_string(),
+        email: "coord-ops@example.org".to_string(),
+        password_hash: coord_hash,
+        full_name: "Ops Coord".to_string(),
+        role: rescuemesh_domain::UserRole::Coordinator,
+        organisation_id: "org-lower-basin".to_string(),
+        encrypted_profile_pii: None,
+        encrypted_medical_info: None,
+        encrypted_location_pii: None,
+        encryption_key_version: "v1".to_string(),
+        verification_token_hash: rescuemesh_cryptography::sha256_hex(b"coord-verif"),
+        verification_expires_at: chrono::Utc::now() + chrono::Duration::hours(24),
+    })
+    .await
+    .unwrap();
+    let coord_login = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/login")
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"email":"coord-ops@example.org","password":"StrongPass#99!"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let coord_bearer = format!(
+        "Bearer {}",
+        serde_json::from_slice::<serde_json::Value>(
+            &axum::body::to_bytes(coord_login.into_body(), usize::MAX)
+                .await
+                .unwrap(),
+        )
+        .unwrap()["session_token"]
+            .as_str()
+            .unwrap()
+    );
+
+    // Coordinator creates sensor reading, disaster event, team, and runs synchronous agent pipeline
+    let sensor_ok = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/sensors/readings")
+                .header("authorization", &coord_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"sensor_code":"RG-402","sector":"Sector 7","metric_name":"water_level_m","metric_value":4.8,"unit":"m","observed_at_utc":"2026-12-07T15:00:00Z"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sensor_ok.status(), StatusCode::CREATED);
+
+    let team_ok = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/teams")
+                .header("authorization", &coord_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"team_code":"SW-B4","team_name":"Swift-Water B4","capability":"flood_rescue","readiness_status":"ready"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(team_ok.status(), StatusCode::CREATED);
+
+    let run_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/agent-runs?sync=true")
+                .header("authorization", &coord_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"sector":"Sector 7","idempotency_key":"http-run-1","trigger_live_ingestion":false}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(run_resp.status(), StatusCode::OK);
+    let run_json = serde_json::from_slice::<serde_json::Value>(
+        &axum::body::to_bytes(run_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(run_json["run"]["status"], "awaiting_human_approval");
+
+    // Fetch created proposal, approve it, and run Verification Agent
+    let props_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/agents/proposals")
+                .header("authorization", &coord_bearer)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let props_arr = serde_json::from_slice::<Vec<serde_json::Value>>(
+        &axum::body::to_bytes(props_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(!props_arr.is_empty());
+    let task_id = props_arr[0]["id"].as_str().unwrap().to_string();
+
+    let approve_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/api/v1/agents/proposals/{task_id}/approve"))
+                .header("authorization", &coord_bearer)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(approve_resp.status(), StatusCode::OK);
+
+    // Seed an evidence record so verification sees evidence attribution
+    repo.upsert_evidence_records(&[rescuemesh_domain::NormalizedEvidenceRecord {
+        id: "ev-http-1".to_string(),
+        organisation_id: "org-lower-basin".to_string(),
+        disaster_event_id: None,
+        source_id: "src-open-meteo".to_string(),
+        source_code: "OPEN_METEO".to_string(),
+        source_url: "https://api.open-meteo.com/v1/forecast".to_string(),
+        observed_at: chrono::Utc::now().to_rfc3339(),
+        ingested_at: chrono::Utc::now().to_rfc3339(),
+        geographic_scope: "Sector 7".to_string(),
+        measurement_units: "m".to_string(),
+        quality_state: rescuemesh_domain::EvidenceQualityState::Valid,
+        verification_status: rescuemesh_domain::EvidenceVerificationStatus::Verified,
+        content_checksum: "hash".to_string(),
+        confidence_pct: 92.0,
+        summary: "Fresh observation".to_string(),
+        normalized_payload_json: serde_json::json!({ "severity": "High" }),
+        freshness_seconds: 5,
+    }])
+    .await
+    .unwrap();
+
+    let verify_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/verifications")
+                .header("authorization", &coord_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(format!(
+                    r#"{{"task_id":"{task_id}","completion_notes":"Field unit deployed and sector stabilized","evidence_ids":["ev-http-1"]}}"#
+                )))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(verify_resp.status(), StatusCode::OK);
+    let verify_json = serde_json::from_slice::<serde_json::Value>(
+        &axum::body::to_bytes(verify_resp.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(verify_json["record"]["outcome"], "verified");
 }

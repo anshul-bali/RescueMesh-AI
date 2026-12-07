@@ -4,6 +4,11 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-rescuemesh-coordination = { path = "../coordination" }
-rescuemesh-evidence = { path = "../evidence" }
+rescuemesh-ai-gateway = { path = "../ai_gateway" }
+rescuemesh-domain = { path = "../domain" }
 serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }
+tokio = { workspace = true }

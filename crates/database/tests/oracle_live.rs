@@ -47,6 +47,24 @@ async fn live_oracle_connection_and_transaction_test() {
         "Expected seeded SHELTERS rows in org-lower-basin"
     );
 
+    let sources = repo
+        .list_evidence_sources("org-lower-basin")
+        .await
+        .expect("list_evidence_sources from live Oracle should succeed");
+    assert!(
+        sources.len() >= 6,
+        "Expected 6 seeded EVIDENCE_SOURCES rows in org-lower-basin"
+    );
+
+    let teams = repo
+        .list_teams("org-lower-basin")
+        .await
+        .expect("list_teams from live Oracle should succeed");
+    assert!(
+        !teams.is_empty(),
+        "Expected seeded RESPONSE_TEAMS rows in org-lower-basin"
+    );
+
     // Transaction verification: insert inside transaction, rollback, confirm absent
     let probe_id = uuid::Uuid::new_v4().to_string();
     let probe_id_clone = probe_id.clone();

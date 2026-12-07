@@ -4,13 +4,21 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+chrono = { workspace = true }
+reqwest = { workspace = true }
 rescuemesh-ai-gateway = { path = "../ai_gateway" }
 rescuemesh-coordination = { path = "../coordination" }
+rescuemesh-database = { path = "../database" }
+rescuemesh-domain = { path = "../domain" }
 rescuemesh-evidence = { path = "../evidence" }
 rescuemesh-preparedness = { path = "../preparedness" }
 rescuemesh-verification = { path = "../verification" }
 rescuemesh-weather = { path = "../weather" }
 serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
-reqwest = { workspace = true }
+rescuemesh-database = { path = "../database", features = ["test-utils"] }

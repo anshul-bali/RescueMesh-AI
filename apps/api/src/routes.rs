@@ -1,4 +1,4 @@
-use crate::{error::HttpError, openapi::ApiDoc, state::AppState};
+use crate::{error::HttpError, openapi::ApiDoc, ops_routes, state::AppState};
 use axum::{
     extract::{FromRequestParts, Path, State},
     http::{
@@ -213,7 +213,70 @@ pub fn router() -> Router<AppState> {
         .route("/agents/proposals", get(list_proposals))
         .route("/agents/proposals/{id}/approve", post(approve_proposal))
         .route("/agents/proposals/{id}/reject", post(reject_proposal))
-        .route("/admin/audit-logs", get(list_audit_logs));
+        .route("/admin/audit-logs", get(list_audit_logs))
+        .route(
+            "/disaster-events",
+            get(ops_routes::list_disaster_events).post(ops_routes::create_disaster_event),
+        )
+        .route(
+            "/risk-zones",
+            get(ops_routes::list_risk_zones).post(ops_routes::create_risk_zone),
+        )
+        .route("/evidence", get(ops_routes::list_evidence))
+        .route(
+            "/intelligence/sources",
+            get(ops_routes::list_intelligence_sources),
+        )
+        .route(
+            "/intelligence/ingest",
+            post(ops_routes::ingest_intelligence),
+        )
+        .route("/sensors/readings", post(ops_routes::ingest_sensor_reading))
+        .route(
+            "/weather/observations",
+            get(ops_routes::list_weather_observations),
+        )
+        .route(
+            "/alerts",
+            get(ops_routes::list_alerts).post(ops_routes::create_alert),
+        )
+        .route(
+            "/assistance-requests",
+            get(ops_routes::list_assistance_requests),
+        )
+        .route(
+            "/preparedness/plan",
+            get(ops_routes::get_preparedness_plan).put(ops_routes::upsert_preparedness_plan),
+        )
+        .route(
+            "/shelters",
+            get(ops_routes::list_shelters_route).post(ops_routes::create_shelter),
+        )
+        .route("/shelters/{code}", patch(ops_routes::update_shelter))
+        .route(
+            "/resources",
+            get(ops_routes::list_resources).post(ops_routes::create_resource),
+        )
+        .route(
+            "/teams",
+            get(ops_routes::list_teams).post(ops_routes::create_team),
+        )
+        .route(
+            "/verifications",
+            get(ops_routes::list_verifications).post(ops_routes::submit_verification),
+        )
+        .route("/notifications", get(ops_routes::list_notifications))
+        .route(
+            "/agent-runs",
+            get(ops_routes::list_agent_runs).post(ops_routes::start_agent_run),
+        )
+        .route("/agent-runs/{id}", get(ops_routes::get_agent_run_detail))
+        .route(
+            "/agent-runs/{id}/cancel",
+            post(ops_routes::cancel_agent_run),
+        )
+        .route("/ai-gateway/metrics", get(ops_routes::ai_gateway_metrics))
+        .route("/events/stream", get(ops_routes::events_stream));
 
     Router::new()
         .route("/health/live", get(health_live))

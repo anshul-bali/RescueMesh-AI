@@ -113,8 +113,15 @@ pub enum Permission {
     WarningsRead,
     AssistanceCreate,
     ProfileManageOwn,
+    PreparednessManageOwn,
+    NotificationsRead,
     IncidentsRead,
     ProposalsDecide,
+    IntelligenceIngest,
+    SensorsIngest,
+    OperationsManage,
+    VerificationDecide,
+    AgentRunManage,
     OrganisationManageMembers,
     AuditRead,
 }
@@ -258,9 +265,529 @@ pub struct ReadinessResponse {
     pub timestamp_utc: String,
 }
 
-#[derive(Clone, Debug, Serialize, ToSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 pub struct LivenessResponse {
     pub status: &'static str,
     pub service: &'static str,
     pub timestamp_utc: String,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceQualityState {
+    Valid,
+    Stale,
+    Contradictory,
+    MissingData,
+    UnavailableUpstream,
+    Synthetic,
+}
+
+impl EvidenceQualityState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            EvidenceQualityState::Valid => "valid",
+            EvidenceQualityState::Stale => "stale",
+            EvidenceQualityState::Contradictory => "contradictory",
+            EvidenceQualityState::MissingData => "missing_data",
+            EvidenceQualityState::UnavailableUpstream => "unavailable_upstream",
+            EvidenceQualityState::Synthetic => "synthetic",
+        }
+    }
+
+    pub fn from_db(v: &str) -> Self {
+        match v.trim().to_ascii_lowercase().as_str() {
+            "stale" => Self::Stale,
+            "contradictory" => Self::Contradictory,
+            "missing_data" => Self::MissingData,
+            "unavailable_upstream" => Self::UnavailableUpstream,
+            "synthetic" => Self::Synthetic,
+            _ => Self::Valid,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceVerificationStatus {
+    Verified,
+    Unverified,
+    Conflicting,
+    Rejected,
+}
+
+impl EvidenceVerificationStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            EvidenceVerificationStatus::Verified => "verified",
+            EvidenceVerificationStatus::Unverified => "unverified",
+            EvidenceVerificationStatus::Conflicting => "conflicting",
+            EvidenceVerificationStatus::Rejected => "rejected",
+        }
+    }
+
+    pub fn from_db(v: &str) -> Self {
+        match v.trim().to_ascii_lowercase().as_str() {
+            "verified" => Self::Verified,
+            "conflicting" => Self::Conflicting,
+            "rejected" => Self::Rejected,
+            _ => Self::Unverified,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct NormalizedEvidenceRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub disaster_event_id: Option<String>,
+    pub source_id: String,
+    pub source_code: String,
+    pub source_url: String,
+    pub observed_at: String,
+    pub ingested_at: String,
+    pub geographic_scope: String,
+    pub measurement_units: String,
+    pub quality_state: EvidenceQualityState,
+    pub verification_status: EvidenceVerificationStatus,
+    pub content_checksum: String,
+    pub confidence_pct: f64,
+    pub summary: String,
+    pub normalized_payload_json: serde_json::Value,
+    pub freshness_seconds: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct IngestionProviderStatus {
+    pub source_code: String,
+    pub source_url: String,
+    pub license_type: String,
+    pub status: String,
+    pub last_synced_at: Option<String>,
+    pub freshness_seconds: Option<i64>,
+    pub last_error: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct IotSensorIngestPayload {
+    pub sensor_code: String,
+    pub sector: String,
+    pub disaster_event_id: Option<String>,
+    pub metric_name: String,
+    pub metric_value: f64,
+    pub unit: String,
+    pub observed_at_utc: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct SensorReadingRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub disaster_event_id: Option<String>,
+    pub sensor_code: String,
+    pub metric_name: String,
+    pub metric_value: f64,
+    pub unit: String,
+    pub recorded_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct WeatherObservationRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub station_code: String,
+    pub sector: String,
+    pub rainfall_mm_hr: f64,
+    pub temperature_c: f64,
+    pub wind_kmh: f64,
+    pub wind_direction: String,
+    pub observed_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct CreateDisasterEventPayload {
+    pub code: String,
+    pub title: String,
+    pub hazard_type: String,
+    pub sector: String,
+    pub severity: String,
+    pub status: Option<String>,
+    pub is_synthetic: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct DisasterEventDetail {
+    pub id: String,
+    pub organisation_id: String,
+    pub code: String,
+    pub title: String,
+    pub hazard_type: String,
+    pub sector: String,
+    pub severity: String,
+    pub status: String,
+    pub is_synthetic: bool,
+    pub started_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct CreateRiskZonePayload {
+    pub disaster_event_id: Option<String>,
+    pub zone_code: String,
+    pub sector: String,
+    pub severity: String,
+    pub geojson_boundary: serde_json::Value,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct RiskZoneRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub disaster_event_id: Option<String>,
+    pub zone_code: String,
+    pub sector: String,
+    pub severity: String,
+    pub geojson_boundary: serde_json::Value,
+    pub updated_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct CreateAlertPayload {
+    pub disaster_event_id: String,
+    pub title: String,
+    pub body: String,
+    pub severity: String,
+    pub expires_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct EmergencyAlertRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub disaster_event_id: String,
+    pub title: String,
+    pub body: String,
+    pub severity: String,
+    pub issued_by: Option<String>,
+    pub issued_at: String,
+    pub expires_at: Option<String>,
+    pub is_authoritative: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AssistanceRequestSummary {
+    pub id: String,
+    pub organisation_id: String,
+    pub user_id: String,
+    pub assistance_type: String,
+    pub status: String,
+    pub assigned_unit: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct UpsertPreparednessPlanPayload {
+    pub household_size: i32,
+    pub checklist: Vec<PreparednessChecklistItem>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct PreparednessChecklistItem {
+    pub id: String,
+    pub label: String,
+    pub completed: bool,
+    pub category: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct PreparednessPlanRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub user_id: String,
+    pub household_size: i32,
+    pub checklist: Vec<PreparednessChecklistItem>,
+    pub updated_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct CreateShelterPayload {
+    pub code: String,
+    pub name: String,
+    pub sector: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub available_beds: i32,
+    pub total_beds: i32,
+    pub accessibility_notes: Option<String>,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct UpdateShelterPayload {
+    pub available_beds: Option<i32>,
+    pub status: Option<String>,
+    pub accessibility_notes: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct CreateResourcePayload {
+    pub resource_code: String,
+    pub resource_type: String,
+    pub quantity_available: i32,
+    pub location_sector: String,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct EmergencyResourceRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub resource_code: String,
+    pub resource_type: String,
+    pub quantity_available: i32,
+    pub location_sector: String,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct CreateResponseTeamPayload {
+    pub team_code: String,
+    pub team_name: String,
+    pub capability: String,
+    pub readiness_status: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct ResponseTeamRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub team_code: String,
+    pub team_name: String,
+    pub capability: String,
+    pub readiness_status: String,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VerificationOutcome {
+    Verified,
+    Unresolved,
+    Failed,
+}
+
+impl VerificationOutcome {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            VerificationOutcome::Verified => "verified",
+            VerificationOutcome::Unresolved => "unresolved",
+            VerificationOutcome::Failed => "failed",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct SubmitVerificationPayload {
+    pub task_id: String,
+    pub completion_notes: String,
+    pub evidence_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct VerificationRecordView {
+    pub id: String,
+    pub organisation_id: String,
+    pub task_id: Option<String>,
+    pub verifier_type: String,
+    pub outcome: VerificationOutcome,
+    pub passed: bool,
+    pub confidence_pct: f64,
+    pub notes: String,
+    pub follow_up_recommendations: Vec<String>,
+    pub verified_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct NotificationRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub user_id: Option<String>,
+    pub channel: String,
+    pub severity: String,
+    pub summary: String,
+    pub delivery_status: String,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct OutboxEventRecord {
+    pub id: String,
+    pub organisation_id: Option<String>,
+    pub event_topic: String,
+    pub payload_json: serde_json::Value,
+    pub status: String,
+    pub attempts: i32,
+    pub created_at: String,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentRunState {
+    Queued,
+    RunningEvidence,
+    RunningPreparedness,
+    RunningCoordination,
+    AwaitingHumanApproval,
+    RunningVerification,
+    Completed,
+    Cancelled,
+    Failed,
+    DeadLettered,
+}
+
+impl AgentRunState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            AgentRunState::Queued => "queued",
+            AgentRunState::RunningEvidence => "running_evidence",
+            AgentRunState::RunningPreparedness => "running_preparedness",
+            AgentRunState::RunningCoordination => "running_coordination",
+            AgentRunState::AwaitingHumanApproval => "awaiting_human_approval",
+            AgentRunState::RunningVerification => "running_verification",
+            AgentRunState::Completed => "completed",
+            AgentRunState::Cancelled => "cancelled",
+            AgentRunState::Failed => "failed",
+            AgentRunState::DeadLettered => "dead_lettered",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct StartAgentRunPayload {
+    pub disaster_event_id: Option<String>,
+    pub sector: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub idempotency_key: Option<String>,
+    pub trigger_live_ingestion: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct EvidenceAgentOutput {
+    pub sector: String,
+    pub severity: String,
+    pub confidence_pct: f64,
+    pub source_ids: Vec<String>,
+    pub conflicting_sources: Vec<String>,
+    pub stale_sources: Vec<String>,
+    pub unavailable_sources: Vec<String>,
+    pub freshness_ok: bool,
+    pub decision_summary: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct PreparednessAgentOutput {
+    pub headline: String,
+    pub risk_level: String,
+    pub vulnerable_groups: Vec<String>,
+    pub safety_actions: Vec<String>,
+    pub uncertainty_note: String,
+    pub is_official_evacuation_order: bool,
+    pub cited_evidence_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct ProposedTaskDraft {
+    pub title: String,
+    pub description: String,
+    pub priority: String,
+    pub recommended_team_code: Option<String>,
+    pub requires_human_approval: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct CoordinationAgentOutput {
+    pub pending_assistance_count: usize,
+    pub resource_conflicts: Vec<String>,
+    pub proposed_tasks: Vec<ProposedTaskDraft>,
+    pub requires_human_approval: bool,
+    pub decision_summary: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct VerificationAgentOutput {
+    pub task_id: String,
+    pub outcome: VerificationOutcome,
+    pub passed: bool,
+    pub confidence_pct: f64,
+    pub criteria_results: Vec<String>,
+    pub follow_up_recommendations: Vec<String>,
+    pub decision_summary: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AgentRunSummary {
+    pub id: String,
+    pub organisation_id: String,
+    pub disaster_event_id: Option<String>,
+    pub trace_id: String,
+    pub idempotency_key: Option<String>,
+    pub status: String,
+    pub current_stage: String,
+    pub total_latency_ms: i64,
+    pub error_summary: Option<String>,
+    pub started_at: String,
+    pub completed_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AgentEventRecord {
+    pub id: String,
+    pub agent_run_id: String,
+    pub agent_name: String,
+    pub step_order: i32,
+    pub status: String,
+    pub output_summary: serde_json::Value,
+    pub confidence_pct: f64,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AiProviderLogRecord {
+    pub id: String,
+    pub agent_run_id: String,
+    pub provider: String,
+    pub model_name: String,
+    pub latency_ms: i64,
+    pub retry_count: i32,
+    pub prompt_tokens: i32,
+    pub completion_tokens: i32,
+    pub status: String,
+    pub error_message: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AgentJobRecord {
+    pub id: String,
+    pub organisation_id: String,
+    pub agent_run_id: String,
+    pub job_type: String,
+    pub idempotency_key: String,
+    pub payload_json: serde_json::Value,
+    pub status: String,
+    pub attempts: i32,
+    pub max_attempts: i32,
+    pub next_run_at: String,
+    pub timeout_at: Option<String>,
+    pub dead_letter_reason: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct LiveStreamEvent {
+    pub event_id: String,
+    pub organisation_id: String,
+    pub topic: String,
+    pub payload: serde_json::Value,
+    pub emitted_at: String,
 }

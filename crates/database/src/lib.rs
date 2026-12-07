@@ -1,3 +1,4 @@
+mod ops_oracle;
 pub mod oracle_repo;
 
 #[cfg(any(test, feature = "test-utils"))]
@@ -8,8 +9,16 @@ pub use oracle_repo::{OracleConfig, OracleRepository};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use rescuemesh_domain::{
-    AppError, AssistanceResponse, AuditLogRecord, DatabaseHealth, IncidentRecord,
-    OrganisationMemberView, ProposalRecord, PublicUser, SessionSummary, ShelterRecord, UserRole,
+    AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord, AppError,
+    AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, CreateAlertPayload,
+    CreateDisasterEventPayload, CreateResourcePayload, CreateResponseTeamPayload,
+    CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth, DisasterEventDetail,
+    EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord, IngestionProviderStatus,
+    IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord, OrganisationMemberView,
+    OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser, ResponseTeamRecord,
+    RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord, UpdateShelterPayload,
+    UpsertPreparednessPlanPayload, UserRole, VerificationOutcome, VerificationRecordView,
+    WeatherObservationRecord,
 };
 
 #[derive(Clone, Debug)]
@@ -195,4 +204,214 @@ pub trait RescueMeshRepository: Send + Sync {
         decision: &'static str,
     ) -> Result<ProposalRecord, AppError>;
     async fn list_audit_logs(&self, org_id: &str) -> Result<Vec<AuditLogRecord>, AppError>;
+
+    // Part A: Disaster Intelligence & Sensor Ingestion
+    async fn list_evidence_sources(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<IngestionProviderStatus>, AppError>;
+    async fn upsert_evidence_records(
+        &self,
+        records: &[NormalizedEvidenceRecord],
+    ) -> Result<(), AppError>;
+    async fn list_evidence_records(
+        &self,
+        org_id: &str,
+        limit: usize,
+    ) -> Result<Vec<NormalizedEvidenceRecord>, AppError>;
+    async fn insert_sensor_reading(
+        &self,
+        org_id: &str,
+        payload: &IotSensorIngestPayload,
+    ) -> Result<SensorReadingRecord, AppError>;
+    async fn list_weather_observations(
+        &self,
+        org_id: &str,
+        limit: usize,
+    ) -> Result<Vec<WeatherObservationRecord>, AppError>;
+
+    // Part B & C: Orchestration Runs, Durable Job Queue & Outbox
+    async fn enqueue_agent_run_and_job(
+        &self,
+        org_id: &str,
+        disaster_event_id: Option<&str>,
+        idempotency_key: &str,
+        job_type: &str,
+        payload_json: &serde_json::Value,
+        timeout_secs: i64,
+    ) -> Result<(AgentRunSummary, AgentJobRecord, bool), AppError>;
+    async fn claim_next_agent_job(
+        &self,
+        worker_id: &str,
+    ) -> Result<Option<AgentJobRecord>, AppError>;
+    async fn update_agent_run_state(
+        &self,
+        run_id: &str,
+        status: &str,
+        current_stage: &str,
+        latency_ms: i64,
+        error_summary: Option<&str>,
+        completed: bool,
+    ) -> Result<(), AppError>;
+    async fn complete_or_retry_agent_job(
+        &self,
+        job_id: &str,
+        new_status: &str,
+        next_run_at: DateTime<Utc>,
+        dead_letter_reason: Option<&str>,
+    ) -> Result<(), AppError>;
+    async fn cancel_agent_run(
+        &self,
+        org_id: &str,
+        run_id: &str,
+        cancelled_by: &str,
+    ) -> Result<AgentRunSummary, AppError>;
+    async fn record_agent_event(
+        &self,
+        run_id: &str,
+        agent_name: &str,
+        step_order: i32,
+        status: &str,
+        output_summary: &serde_json::Value,
+        confidence_pct: f64,
+    ) -> Result<(), AppError>;
+    #[allow(clippy::too_many_arguments)]
+    async fn record_ai_provider_log(
+        &self,
+        run_id: &str,
+        provider: &str,
+        model_name: &str,
+        latency_ms: i64,
+        retry_count: i32,
+        prompt_tokens: i32,
+        completion_tokens: i32,
+        status: &str,
+        error_message: Option<&str>,
+    ) -> Result<(), AppError>;
+    async fn record_agent_artifact(
+        &self,
+        run_id: &str,
+        artifact_type: &str,
+        payload_json: &serde_json::Value,
+    ) -> Result<(), AppError>;
+    async fn list_agent_runs(&self, org_id: &str) -> Result<Vec<AgentRunSummary>, AppError>;
+    async fn get_agent_run_detail(
+        &self,
+        org_id: &str,
+        run_id: &str,
+    ) -> Result<
+        (
+            AgentRunSummary,
+            Vec<AgentEventRecord>,
+            Vec<AiProviderLogRecord>,
+        ),
+        AppError,
+    >;
+    async fn create_proposed_task(
+        &self,
+        org_id: &str,
+        disaster_event_id: Option<&str>,
+        team_id: Option<&str>,
+        title: &str,
+        description: &str,
+        priority: &str,
+    ) -> Result<ProposalRecord, AppError>;
+    async fn enqueue_outbox_event(
+        &self,
+        org_id: Option<&str>,
+        topic: &str,
+        payload: &serde_json::Value,
+    ) -> Result<OutboxEventRecord, AppError>;
+    async fn claim_and_dispatch_outbox(&self) -> Result<Vec<OutboxEventRecord>, AppError>;
+
+    // Part E: Emergency Operations
+    async fn list_disaster_events(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<DisasterEventDetail>, AppError>;
+    async fn create_disaster_event(
+        &self,
+        org_id: &str,
+        payload: &CreateDisasterEventPayload,
+    ) -> Result<DisasterEventDetail, AppError>;
+    async fn list_risk_zones(&self, org_id: &str) -> Result<Vec<RiskZoneRecord>, AppError>;
+    async fn create_risk_zone(
+        &self,
+        org_id: &str,
+        payload: &CreateRiskZonePayload,
+    ) -> Result<RiskZoneRecord, AppError>;
+    async fn list_alerts(&self, org_id: &str) -> Result<Vec<EmergencyAlertRecord>, AppError>;
+    async fn create_alert(
+        &self,
+        org_id: &str,
+        issued_by: &str,
+        payload: &CreateAlertPayload,
+    ) -> Result<EmergencyAlertRecord, AppError>;
+    async fn list_assistance_requests(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<AssistanceRequestSummary>, AppError>;
+    async fn get_preparedness_plan(
+        &self,
+        org_id: &str,
+        user_id: &str,
+    ) -> Result<Option<PreparednessPlanRecord>, AppError>;
+    async fn upsert_preparedness_plan(
+        &self,
+        org_id: &str,
+        user_id: &str,
+        payload: &UpsertPreparednessPlanPayload,
+    ) -> Result<PreparednessPlanRecord, AppError>;
+    async fn create_shelter(
+        &self,
+        org_id: &str,
+        payload: &CreateShelterPayload,
+    ) -> Result<ShelterRecord, AppError>;
+    async fn update_shelter(
+        &self,
+        org_id: &str,
+        code: &str,
+        payload: &UpdateShelterPayload,
+    ) -> Result<ShelterRecord, AppError>;
+    async fn list_resources(&self, org_id: &str) -> Result<Vec<EmergencyResourceRecord>, AppError>;
+    async fn create_resource(
+        &self,
+        org_id: &str,
+        payload: &CreateResourcePayload,
+    ) -> Result<EmergencyResourceRecord, AppError>;
+    async fn list_teams(&self, org_id: &str) -> Result<Vec<ResponseTeamRecord>, AppError>;
+    async fn create_team(
+        &self,
+        org_id: &str,
+        payload: &CreateResponseTeamPayload,
+    ) -> Result<ResponseTeamRecord, AppError>;
+    async fn list_verifications(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<VerificationRecordView>, AppError>;
+    #[allow(clippy::too_many_arguments)]
+    async fn record_verification(
+        &self,
+        org_id: &str,
+        task_id: Option<&str>,
+        verifier_type: &str,
+        outcome: VerificationOutcome,
+        confidence_pct: f64,
+        notes: &str,
+        follow_ups: &[String],
+    ) -> Result<VerificationRecordView, AppError>;
+    async fn has_task_approval(&self, org_id: &str, task_id: &str) -> Result<bool, AppError>;
+    async fn list_notifications(
+        &self,
+        org_id: &str,
+        user_id: Option<&str>,
+    ) -> Result<Vec<NotificationRecord>, AppError>;
+    async fn create_notification(
+        &self,
+        org_id: &str,
+        user_id: Option<&str>,
+        channel: &str,
+        severity: &str,
+        summary: &str,
+    ) -> Result<NotificationRecord, AppError>;
 }
