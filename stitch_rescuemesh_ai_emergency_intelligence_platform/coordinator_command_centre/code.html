@@ -1,0 +1,394 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coordinator Command Centre — RescueMesh AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#0B172A',
+        'dark-slate': '#17263D',
+        'teal': '#0D9488',
+        'teal-tint': '#E6F4F0',
+        'light-background': '#F8FAFC',
+        'pure-white': '#FFFFFF',
+        'critical-red': '#DC2626',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#93000B',
+        'high-severity-orange': '#F97316',
+        'high-severity-container': '#FFEDE6',
+        'on-high-severity-container': '#783200',
+        'warning-amber': '#F59E0B',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#653E00',
+        'safe-green': '#16A34A',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#005320',
+        'light-primary': '#006A61',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#89F5E7',
+        'light-on-primary-container': '#00201D',
+        'light-secondary': '#17263D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D7E3FD',
+        'light-on-secondary-container': '#101C2F',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#ECF1FF',
+        'light-surface-container-high': '#D8E5E2',
+        'light-on-surface': '#0B172A',
+        'light-on-surface-variant': '#394760',
+        'light-outline': '#697892',
+        'light-outline-variant': '#BBC7E0',
+        'dark-primary': '#4CBCAF',
+        'dark-on-primary': '#00201D',
+        'dark-primary-container': '#005049',
+        'dark-on-primary-container': '#89F5E7',
+        'dark-secondary': '#A0ABC4',
+        'dark-on-secondary': '#0B172A',
+        'dark-secondary-container': '#253145',
+        'dark-on-secondary-container': '#D7E3FD',
+        'dark-surface': '#0B172A',
+        'dark-surface-container-low': '#17263D',
+        'dark-surface-container': '#223148',
+        'dark-surface-container-high': '#394760',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#BBC7E0',
+        'dark-outline': '#8291AD',
+        'dark-outline-variant': '#394760',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      const themeBtn = document.getElementById('theme-toggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+      document.querySelectorAll('[data-approve-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const card = btn.closest('article');
+          if (!card) return;
+          btn.textContent = 'Approved';
+          btn.setAttribute('disabled', 'true');
+          btn.classList.add('opacity-70', 'cursor-not-allowed');
+        });
+      });
+    });
+  </script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Synthetic Demo Banner -->
+    <div role="alert" data-component-id="alert-info" data-component-type="alert" data-component-variant="info" class="px-gutter-md py-2 bg-deep-navy text-dark-on-surface border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <i data-lucide="flask-conical" class="w-4 h-4 text-teal shrink-0" aria-hidden="true"></i>
+        <span data-design-text-token="label-md" class="text-label-md">Synthetic Demonstration Environment — Sample incidents, shelters, and agent proposals are simulated.</span>
+      </div>
+      <div class="flex items-center gap-gutter-md">
+        <span class="font-mono text-label-md text-dark-on-surface-variant tabular-nums">ROLE: COORDINATOR DEMO</span>
+        <a href="../public-home/PublicHome.html" class="text-label-md text-teal hover:underline">Switch Role</a>
+      </div>
+    </div>
+
+    <div class="flex-1 flex flex-col lg:flex-row">
+      <!-- Shared Application Sidebar -->
+      <aside class="w-full lg:w-64 shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b lg:border-b-0 lg:border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-lg lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+        <div class="flex flex-col gap-gutter-lg">
+          <a href="../public-home/PublicHome.html" class="flex items-center gap-gutter-sm px-2 py-1">
+            <span class="w-8 h-8 rounded bg-deep-navy dark:bg-teal flex items-center justify-center text-pure-white">
+              <i data-lucide="radar" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">RescueMesh AI</span>
+          </a>
+
+          <nav aria-label="Workspace navigation" class="flex flex-col gap-1">
+            <a href="CoordinatorCommandCentre.html" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded bg-teal-tint dark:bg-dark-primary-container text-light-primary dark:text-dark-on-primary-container font-semibold text-label-lg">
+              <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Command Centre</span>
+            </a>
+            <a href="../disaster-intelligence-map/DisasterIntelligenceMap.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="map" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Disaster Map</span>
+            </a>
+            <a href="../ai-operations-centre/AiOperationsCentre.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="cpu" class="w-4 h-4" aria-hidden="true"></i>
+              <span>AI Operations</span>
+            </a>
+            <a href="#resident-view" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="home" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Resident Portal</span>
+            </a>
+            <a href="#admin-console" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="settings-2" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Admin Console</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="p-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center justify-between">
+            <span class="text-label-md text-light-on-surface dark:text-dark-on-surface">API Core</span>
+            <span class="inline-flex items-center gap-1 text-label-md text-on-safe-container dark:text-dark-primary">
+              <span class="w-2 h-2 rounded-full bg-safe-green" aria-hidden="true"></span>
+              Healthy
+            </span>
+          </div>
+          <p class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1 tabular-nums">Axum REST • 42 ms</p>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="flex-1 flex flex-col">
+        <!-- Top Operational Bar -->
+        <header class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Emergency Operations Command Centre</h1>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Lower Basin Region • Sectors 1–9 • Active Flood Response</p>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-mono text-mono-md px-3 py-1.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              2026-12-07 02:10 UTC
+            </span>
+            <button id="theme-toggle" type="button" aria-label="Toggle color theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <i data-lucide="sun-moon" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+        </header>
+
+        <main class="p-gutter-lg flex flex-col gap-gutter-lg">
+          <!-- Top Operational Metrics -->
+          <section aria-label="Operational summary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Active Incidents</span>
+                <i data-lucide="siren" class="w-4 h-4 text-critical-red" aria-hidden="true"></i>
+              </div>
+              <p class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">14</p>
+              <span class="text-label-md text-on-critical-container bg-critical-container px-2 py-0.5 rounded-sm self-start">3 Critical</span>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Assistance Requests</span>
+                <i data-lucide="users" class="w-4 h-4 text-high-severity-orange" aria-hidden="true"></i>
+              </div>
+              <p class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">28</p>
+              <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">9 awaiting triage</span>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Shelter Capacity</span>
+                <i data-lucide="building-2" class="w-4 h-4 text-safe-green" aria-hidden="true"></i>
+              </div>
+              <p class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">642 beds</p>
+              <span class="text-label-md text-on-safe-container bg-safe-container px-2 py-0.5 rounded-sm self-start">4 Shelters Open</span>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">AI Pending Approvals</span>
+                <i data-lucide="shield-check" class="w-4 h-4 text-teal" aria-hidden="true"></i>
+              </div>
+              <p class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">3</p>
+              <span class="text-label-md text-light-primary dark:text-dark-primary">Human sign-off required</span>
+            </article>
+          </section>
+
+          <!-- Main Split: Incident Queue + Map Preview vs AI Proposed Tasks -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+            <!-- Left 8 Cols: Map Preview + Live Incident Queue -->
+            <div class="xl:col-span-8 flex flex-col gap-gutter-lg">
+              <!-- Embedded Map Preview -->
+              <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md overflow-hidden">
+                <div class="px-gutter-md py-3 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+                  <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Live Incident Map — Lower Basin</h2>
+                  <a href="../disaster-intelligence-map/DisasterIntelligenceMap.html" class="text-label-lg text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1">
+                    <span>Full Map View</span>
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                  </a>
+                </div>
+                <div class="relative">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCrsREhmqM-N6AUs1bPszJPenwRDdJ8bAOXxMLq3EwCjQjzCN2yGsb3TNkqDIl6T-o2_-lXQ-hP9mS3XPmzmL9tDWAvCodtdFY0tNlkqLpfIS9vbGobo6pc3UeUwbCkcfyeYCb_9xOj-p6eh9tIfQ4ITv_5VCKna5zehm3ONcQSVevcnKgDFLCtYe0ePuCdJ-EYHKncXasbaxy9aH6fhZCM6z8LrTRzDTp6KtIhVcBJZ83lpIuiiG9A1BVd8o-dPA" alt="Lower Basin operational incident map" class="w-full h-64 object-cover">
+                  <div class="p-gutter-sm bg-light-surface-container dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <div class="flex flex-wrap items-center gap-gutter-md text-label-md">
+                      <span class="inline-flex items-center gap-1.5 text-on-critical-container bg-critical-container px-2 py-0.5 rounded-sm">3 Critical Zones</span>
+                      <span class="inline-flex items-center gap-1.5 text-on-high-severity-container bg-high-severity-container px-2 py-0.5 rounded-sm">5 Road Closures</span>
+                      <span class="inline-flex items-center gap-1.5 text-on-safe-container bg-safe-container px-2 py-0.5 rounded-sm">4 Verified Shelters</span>
+                    </div>
+                    <span class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Freshness: 18s ago</span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Live Incident Queue Table -->
+              <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md overflow-hidden">
+                <div class="px-gutter-md py-3 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+                  <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Live Incident Queue</h2>
+                  <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Sorted by severity</span>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead class="bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+                      <tr>
+                        <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">ID</th>
+                        <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Incident &amp; Sector</th>
+                        <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Severity</th>
+                        <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Assigned Team</th>
+                        <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Verification</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                      <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+                        <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">INC-0841</td>
+                        <td class="px-gutter-md py-3 text-body-md">Levee Seepage — Sector 7 Bridge</td>
+                        <td class="px-gutter-md py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-critical-container text-on-critical-container text-label-md">Critical</span></td>
+                        <td class="px-gutter-md py-3 text-body-md">Swift-Water B4</td>
+                        <td class="px-gutter-md py-3 text-label-md text-on-safe-container dark:text-safe-green">Verified (94%)</td>
+                      </tr>
+                      <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+                        <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">INC-0839</td>
+                        <td class="px-gutter-md py-3 text-body-md">Substation Flooding — Sector 4 East</td>
+                        <td class="px-gutter-md py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-high-severity-container text-on-high-severity-container text-label-md">High</span></td>
+                        <td class="px-gutter-md py-3 text-body-md">Grid Crew E2</td>
+                        <td class="px-gutter-md py-3 text-label-md text-on-safe-container dark:text-safe-green">Verified (89%)</td>
+                      </tr>
+                      <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+                        <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">INC-0836</td>
+                        <td class="px-gutter-md py-3 text-body-md">Access Road Washout — Route 19</td>
+                        <td class="px-gutter-md py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container text-label-md">Advisory</span></td>
+                        <td class="px-gutter-md py-3 text-body-md">Transport Unit T1</td>
+                        <td class="px-gutter-md py-3 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Pending Check</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+
+            <!-- Right 4 Cols: AI-Proposed Tasks with Human Approval Controls -->
+            <aside class="xl:col-span-4 flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">AI-Proposed Tasks</h2>
+                <span class="font-mono text-label-md text-light-primary dark:text-dark-primary">Human Approval</span>
+              </div>
+
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                <header class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Deploy Swift-Water Unit B4</h3>
+                    <p class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Coordination Agent • 92% confidence</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-sm bg-critical-container text-on-critical-container text-label-md">Urgent</span>
+                </header>
+                <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Pre-position rescue boat to Sector 7 Bridge prior to projected peak inflow at 03:30 UTC. Evidence: #RG-402.
+                </p>
+                <footer class="flex items-center gap-gutter-sm pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  <button data-approve-btn type="button" class="flex-1 inline-flex items-center justify-center px-3 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg hover:bg-deep-navy transition-colors duration-state-change">
+                    Approve Dispatch
+                  </button>
+                  <button type="button" class="inline-flex items-center justify-center px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface text-label-lg hover:bg-light-surface-container">
+                    Reject
+                  </button>
+                </footer>
+              </article>
+
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                <header class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Open Eastside Shelter</h3>
+                    <p class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Preparedness Agent • 88% confidence</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-sm bg-high-severity-container text-on-high-severity-container text-label-md">High</span>
+                </header>
+                <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Northside shelter is at 78% occupancy. Activate 120 backup beds at Eastside Civic Hall.
+                </p>
+                <footer class="flex items-center gap-gutter-sm pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  <button data-approve-btn type="button" class="flex-1 inline-flex items-center justify-center px-3 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg hover:bg-deep-navy transition-colors duration-state-change">
+                    Approve Activation
+                  </button>
+                  <button type="button" class="inline-flex items-center justify-center px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface text-label-lg hover:bg-light-surface-container">
+                    Reject
+                  </button>
+                </footer>
+              </article>
+            </aside>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>

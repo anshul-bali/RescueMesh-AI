@@ -1,0 +1,24 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+.wrangler/
+target/
+
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+!apps/web/.env.example
+wallet/
+wallets/
+*.sso
+*.p12
+*.pem
+*.key
+*.jks
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

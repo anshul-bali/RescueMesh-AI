@@ -1,0 +1,266 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In &amp; Demo Selection — RescueMesh AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#0B172A',
+        'dark-slate': '#17263D',
+        'teal': '#0D9488',
+        'teal-tint': '#E6F4F0',
+        'light-background': '#F8FAFC',
+        'pure-white': '#FFFFFF',
+        'critical-red': '#DC2626',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#93000B',
+        'high-severity-orange': '#F97316',
+        'high-severity-container': '#FFEDE6',
+        'on-high-severity-container': '#783200',
+        'warning-amber': '#F59E0B',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#653E00',
+        'safe-green': '#16A34A',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#005320',
+        'light-primary': '#006A61',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#89F5E7',
+        'light-on-primary-container': '#00201D',
+        'light-secondary': '#17263D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D7E3FD',
+        'light-on-secondary-container': '#101C2F',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#ECF1FF',
+        'light-surface-container-high': '#D8E5E2',
+        'light-on-surface': '#0B172A',
+        'light-on-surface-variant': '#394760',
+        'light-outline': '#697892',
+        'light-outline-variant': '#BBC7E0',
+        'dark-primary': '#4CBCAF',
+        'dark-on-primary': '#00201D',
+        'dark-primary-container': '#005049',
+        'dark-on-primary-container': '#89F5E7',
+        'dark-secondary': '#A0ABC4',
+        'dark-on-secondary': '#0B172A',
+        'dark-secondary-container': '#253145',
+        'dark-on-secondary-container': '#D7E3FD',
+        'dark-surface': '#0B172A',
+        'dark-surface-container-low': '#17263D',
+        'dark-surface-container': '#223148',
+        'dark-surface-container-high': '#394760',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#BBC7E0',
+        'dark-outline': '#8291AD',
+        'dark-outline-variant': '#394760',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      const tabs = document.querySelectorAll('[role="tab"]');
+      const panels = document.querySelectorAll('[role="tabpanel"]');
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((t) => {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('border-light-primary', 'dark:border-dark-primary', 'text-light-primary', 'dark:text-dark-primary');
+            t.classList.add('border-transparent', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          });
+          panels.forEach((p) => p.classList.add('hidden'));
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('border-light-primary', 'dark:border-dark-primary', 'text-light-primary', 'dark:text-dark-primary');
+          tab.classList.remove('border-transparent', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          const target = document.getElementById(tab.getAttribute('aria-controls'));
+          if (target) target.classList.remove('hidden');
+        });
+      });
+    });
+  </script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Minimal Auth Header -->
+    <header class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg h-16 flex items-center justify-between">
+      <a href="../public-home/PublicHome.html" class="flex items-center gap-gutter-sm">
+        <span class="w-8 h-8 rounded bg-deep-navy dark:bg-teal flex items-center justify-center text-pure-white">
+          <i data-lucide="radar" class="w-4 h-4" aria-hidden="true"></i>
+        </span>
+        <span class="font-headline text-title-lg">RescueMesh AI</span>
+      </a>
+      <a href="../public-home/PublicHome.html" class="text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary">Back to Public Site</a>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center p-gutter-md md:p-gutter-lg">
+      <div class="w-full max-w-2xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+        <div>
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Access RescueMesh AI</h1>
+          <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+            Sign in with enterprise credentials, passkey/MFA, or launch the Synthetic Demonstration Environment.
+          </p>
+        </div>
+
+        <!-- Auth Mode Tabs -->
+        <div role="tablist" aria-label="Authentication methods" class="flex flex-wrap items-center gap-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+          <button role="tab" id="tab-signin" aria-selected="true" aria-controls="panel-signin" class="py-2.5 border-b-2 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary text-label-lg">Sign In</button>
+          <button role="tab" id="tab-passkey" aria-selected="false" aria-controls="panel-passkey" class="py-2.5 border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-lg">Passkey &amp; MFA</button>
+          <button role="tab" id="tab-recovery" aria-selected="false" aria-controls="panel-recovery" class="py-2.5 border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-lg">Register &amp; Recovery</button>
+          <button role="tab" id="tab-demo" aria-selected="false" aria-controls="panel-demo" class="py-2.5 border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant text-label-lg">Demo Accounts</button>
+        </div>
+
+        <!-- Panel 1: Standard Sign In -->
+        <div role="tabpanel" id="panel-signin" aria-labelledby="tab-signin" class="flex flex-col gap-gutter-md">
+          <form class="flex flex-col gap-gutter-md">
+            <div>
+              <label for="email" class="block text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">Work or Resident Email</label>
+              <input id="email" type="email" placeholder="operator@agency.example" class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-2 text-body-md">
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="password" class="block text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Password</label>
+                <a href="#recovery" class="text-label-md text-light-primary dark:text-dark-primary hover:underline">Forgot password?</a>
+              </div>
+              <input id="password" type="password" placeholder="Enter password" class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface px-3 py-2 text-body-md">
+            </div>
+            <button type="button" class="w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg hover:bg-deep-navy transition-colors duration-state-change">
+              Sign In to Workspace
+            </button>
+          </form>
+        </div>
+
+        <!-- Panel 2: Passkey & MFA -->
+        <div role="tabpanel" id="panel-passkey" aria-labelledby="tab-passkey" class="hidden flex flex-col gap-gutter-md">
+          <div class="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-gutter-md">
+            <div>
+              <h2 class="text-title-md">WebAuthn Passkey Sign-In</h2>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Hardware key or biometric verification for zero-trust access.</p>
+            </div>
+            <button type="button" class="inline-flex items-center gap-2 px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg shrink-0">
+              <i data-lucide="key-round" class="w-4 h-4" aria-hidden="true"></i>
+              Use Passkey
+            </button>
+          </div>
+          <div>
+            <label for="mfa-code" class="block text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">6-Digit Authenticator Code (MFA)</label>
+            <div class="flex gap-gutter-sm">
+              <input id="mfa-code" type="text" placeholder="000 000" class="flex-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-3 py-2 font-mono text-mono-md">
+              <button type="button" class="px-gutter-md py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-lg">Verify MFA</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: Register & Recovery -->
+        <div role="tabpanel" id="panel-recovery" aria-labelledby="tab-recovery" class="hidden flex flex-col gap-gutter-sm">
+          <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Select an account lifecycle workflow:</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+            <button type="button" class="p-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-teal">
+              <p class="text-label-lg">Create Resident Account</p>
+              <p class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Email verification required</p>
+            </button>
+            <button type="button" class="p-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-teal">
+              <p class="text-label-lg">Account Recovery &amp; Sessions</p>
+              <p class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Revoke active devices</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel 4: Demonstration Account Selection -->
+        <div role="tabpanel" id="panel-demo" aria-labelledby="tab-demo" class="hidden flex flex-col gap-gutter-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+            <a href="../resident-dashboard/ResidentDashboard.html" class="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1">
+              <span class="text-label-lg text-light-primary dark:text-dark-primary">Resident Demo</span>
+              <span class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Alerts, shelters &amp; checklist</span>
+            </a>
+            <a href="../coordinator-dashboard/CoordinatorCommandCentre.html" class="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1">
+              <span class="text-label-lg text-light-primary dark:text-dark-primary">Coordinator Demo</span>
+              <span class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Dispatch &amp; AI approvals</span>
+            </a>
+            <a href="../admin-dashboard/AdminDashboard.html" class="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1">
+              <span class="text-label-lg text-light-primary dark:text-dark-primary">Admin Demo</span>
+              <span class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">RBAC, logs &amp; API health</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Quick Demo Bar always visible -->
+        <div class="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+          <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Evaluating the platform?</span>
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <a href="../resident-dashboard/ResidentDashboard.html" class="text-label-md text-light-primary dark:text-dark-primary hover:underline">Resident Demo</a>
+            <a href="../coordinator-dashboard/CoordinatorCommandCentre.html" class="text-label-md text-light-primary dark:text-dark-primary hover:underline">Coordinator Demo</a>
+            <a href="../admin-dashboard/AdminDashboard.html" class="text-label-md text-light-primary dark:text-dark-primary hover:underline">Admin Demo</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>

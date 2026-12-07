@@ -1,0 +1,349 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Operations Centre — RescueMesh AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#0B172A',
+        'dark-slate': '#17263D',
+        'teal': '#0D9488',
+        'teal-tint': '#E6F4F0',
+        'light-background': '#F8FAFC',
+        'pure-white': '#FFFFFF',
+        'critical-red': '#DC2626',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#93000B',
+        'high-severity-orange': '#F97316',
+        'high-severity-container': '#FFEDE6',
+        'on-high-severity-container': '#783200',
+        'warning-amber': '#F59E0B',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#653E00',
+        'safe-green': '#16A34A',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#005320',
+        'light-primary': '#006A61',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#89F5E7',
+        'light-on-primary-container': '#00201D',
+        'light-secondary': '#17263D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D7E3FD',
+        'light-on-secondary-container': '#101C2F',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#ECF1FF',
+        'light-surface-container-high': '#D8E5E2',
+        'light-on-surface': '#0B172A',
+        'light-on-surface-variant': '#394760',
+        'light-outline': '#697892',
+        'light-outline-variant': '#BBC7E0',
+        'dark-primary': '#4CBCAF',
+        'dark-on-primary': '#00201D',
+        'dark-primary-container': '#005049',
+        'dark-on-primary-container': '#89F5E7',
+        'dark-secondary': '#A0ABC4',
+        'dark-on-secondary': '#0B172A',
+        'dark-secondary-container': '#253145',
+        'dark-on-secondary-container': '#D7E3FD',
+        'dark-surface': '#0B172A',
+        'dark-surface-container-low': '#17263D',
+        'dark-surface-container': '#223148',
+        'dark-surface-container-high': '#394760',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#BBC7E0',
+        'dark-outline': '#8291AD',
+        'dark-outline-variant': '#394760',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      const themeBtn = document.getElementById('theme-toggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+    });
+  </script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Synthetic Demo Banner -->
+    <div role="alert" data-component-id="alert-info" data-component-type="alert" data-component-variant="info" class="px-gutter-md py-2 bg-deep-navy text-dark-on-surface border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <i data-lucide="flask-conical" class="w-4 h-4 text-teal shrink-0" aria-hidden="true"></i>
+        <span data-design-text-token="label-md" class="text-label-md">Synthetic Demonstration Environment — Agent telemetry, latencies, and execution traces are simulated.</span>
+      </div>
+      <div class="flex items-center gap-gutter-md">
+        <span class="font-mono text-label-md text-dark-on-surface-variant tabular-nums">ROLE: COORDINATOR DEMO</span>
+        <a href="../public-home/PublicHome.html" class="text-label-md text-teal hover:underline">Switch Role</a>
+      </div>
+    </div>
+
+    <div class="flex-1 flex flex-col lg:flex-row">
+      <!-- Shared Application Sidebar -->
+      <aside class="w-full lg:w-64 shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b lg:border-b-0 lg:border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-lg lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+        <div class="flex flex-col gap-gutter-lg">
+          <a href="../public-home/PublicHome.html" class="flex items-center gap-gutter-sm px-2 py-1">
+            <span class="w-8 h-8 rounded bg-deep-navy dark:bg-teal flex items-center justify-center text-pure-white">
+              <i data-lucide="radar" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">RescueMesh AI</span>
+          </a>
+
+          <nav aria-label="Workspace navigation" class="flex flex-col gap-1">
+            <a href="../coordinator-dashboard/CoordinatorCommandCentre.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Command Centre</span>
+            </a>
+            <a href="../disaster-intelligence-map/DisasterIntelligenceMap.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="map" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Disaster Map</span>
+            </a>
+            <a href="AiOperationsCentre.html" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded bg-teal-tint dark:bg-dark-primary-container text-light-primary dark:text-dark-on-primary-container font-semibold text-label-lg">
+              <i data-lucide="cpu" class="w-4 h-4" aria-hidden="true"></i>
+              <span>AI Operations</span>
+            </a>
+            <a href="#resident-view" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="home" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Resident Portal</span>
+            </a>
+            <a href="#admin-console" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="settings-2" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Admin Console</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="p-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center justify-between">
+            <span class="text-label-md text-light-on-surface dark:text-dark-on-surface">Pipeline Run</span>
+            <span class="font-mono text-label-md text-on-safe-container dark:text-dark-primary tabular-nums">ACTIVE</span>
+          </div>
+          <p class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1 tabular-nums">Trace #TR-90482</p>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="flex-1 flex flex-col">
+        <header class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">AI Operations Centre</h1>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Four-Agent Collaborative Pipeline • Evidence, Preparedness, Coordination, Verification</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-mono text-mono-md px-3 py-1.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              2026-12-07 02:10 UTC
+            </span>
+            <button id="theme-toggle" type="button" aria-label="Toggle color theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <i data-lucide="sun-moon" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+        </header>
+
+        <main class="p-gutter-lg flex flex-col gap-gutter-lg">
+          <!-- Pipeline Flow Connector Banner -->
+          <section aria-label="Agent collaboration pipeline" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-md">
+              <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Live Collaboration Chain — Incident INC-0841</h2>
+              <span class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Total Pipeline Latency: 1,420 ms</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+
+              <!-- 1. Evidence Agent -->
+              <article class="h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-label-md text-light-primary dark:text-dark-primary">01 • EVIDENCE AGENT</span>
+                    <span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Completed</span>
+                  </div>
+                  <p class="text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">Correlating River Gauge &amp; Radar</p>
+                  <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Output: Sector 7 water level 4.82 m (+0.18 m/hr); levee seepage corroborated by 2 sensors.</p>
+                </div>
+                <div class="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1 font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  <div class="flex justify-between"><span>Refs:</span><span>RG-402, RAD-09</span></div>
+                  <div class="flex justify-between"><span>Confidence:</span><span class="text-on-safe-container dark:text-safe-green">94% (±3%)</span></div>
+                  <div class="flex justify-between"><span>Provider:</span><span>OCI GenAI</span></div>
+                  <div class="flex justify-between"><span>Latency / Retry:</span><span>310 ms / 0</span></div>
+                </div>
+              </article>
+
+              <!-- 2. Preparedness Agent -->
+              <article class="h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-label-md text-light-primary dark:text-dark-primary">02 • PREPAREDNESS AGENT</span>
+                    <span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Completed</span>
+                  </div>
+                  <p class="text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">Drafting Resident Advisories</p>
+                  <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Output: Evacuation route brief for 1,420 households; Eastside shelter overflow flagged.</p>
+                </div>
+                <div class="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1 font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  <div class="flex justify-between"><span>Refs:</span><span>CEN-S7, SHL-04</span></div>
+                  <div class="flex justify-between"><span>Confidence:</span><span class="text-on-safe-container dark:text-safe-green">88% (±5%)</span></div>
+                  <div class="flex justify-between"><span>Provider:</span><span>OCI GenAI</span></div>
+                  <div class="flex justify-between"><span>Latency / Retry:</span><span>380 ms / 0</span></div>
+                </div>
+              </article>
+
+              <!-- 3. Coordination Agent -->
+              <article class="h-full bg-light-surface dark:bg-dark-surface border border-teal rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-label-md text-light-primary dark:text-dark-primary">03 • COORDINATION AGENT</span>
+                    <span class="px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container text-label-md">Awaiting Approval</span>
+                  </div>
+                  <p class="text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">Staging Swift-Water Unit B4</p>
+                  <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Output: Proposed dispatch of Unit B4 to Sector 7 Bridge; ETA 14 min. Pending human sign-off.</p>
+                </div>
+                <div class="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1 font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  <div class="flex justify-between"><span>Refs:</span><span>UNIT-B4, INC-0841</span></div>
+                  <div class="flex justify-between"><span>Confidence:</span><span class="text-on-safe-container dark:text-safe-green">92% (±4%)</span></div>
+                  <div class="flex justify-between"><span>Provider:</span><span>Anthropic Claude</span></div>
+                  <div class="flex justify-between"><span>Latency / Retry:</span><span>440 ms / 1</span></div>
+                </div>
+              </article>
+
+              <!-- 4. Verification Agent -->
+              <article class="h-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-label-md text-light-primary dark:text-dark-primary">04 • VERIFICATION AGENT</span>
+                    <span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Verified</span>
+                  </div>
+                  <p class="text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">Auditing Evidence &amp; Constraints</p>
+                  <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Output: Zero hallucinated coordinates detected. All 4 source timestamps within 120s window.</p>
+                </div>
+                <div class="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1 font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  <div class="flex justify-between"><span>Refs:</span><span>AUD-90482</span></div>
+                  <div class="flex justify-between"><span>Confidence:</span><span class="text-on-safe-container dark:text-safe-green">97% (±1%)</span></div>
+                  <div class="flex justify-between"><span>Provider:</span><span>Rust Rule Engine</span></div>
+                  <div class="flex justify-between"><span>Latency / Retry:</span><span>290 ms / 0</span></div>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- Agent Execution History Table -->
+          <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md overflow-hidden">
+            <div class="px-gutter-md py-3 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+              <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Recent Agent Execution History</h2>
+              <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Oracle Autonomous AI Database Audit Log</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Timestamp (UTC)</th>
+                    <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Agent</th>
+                    <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Operation</th>
+                    <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Provider</th>
+                    <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Latency</th>
+                    <th scope="col" class="px-gutter-md py-2.5 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                  <tr>
+                    <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">02:09:48 UTC</td>
+                    <td class="px-gutter-md py-3 text-body-md font-semibold">Verification Agent</td>
+                    <td class="px-gutter-md py-3 text-body-md">Validate dispatch constraints for INC-0841</td>
+                    <td class="px-gutter-md py-3 text-body-md">Rust Rule Engine</td>
+                    <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">290 ms</td>
+                    <td class="px-gutter-md py-3"><span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Passed</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">02:09:47 UTC</td>
+                    <td class="px-gutter-md py-3 text-body-md font-semibold">Coordination Agent</td>
+                    <td class="px-gutter-md py-3 text-body-md">Propose Swift-Water Unit B4 staging</td>
+                    <td class="px-gutter-md py-3 text-body-md">Anthropic Claude</td>
+                    <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">440 ms</td>
+                    <td class="px-gutter-md py-3"><span class="px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container text-label-md">Retry (1)</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">02:09:45 UTC</td>
+                    <td class="px-gutter-md py-3 text-body-md font-semibold">Evidence Agent</td>
+                    <td class="px-gutter-md py-3 text-body-md">Ingest #RG-402 &amp; Doppler radar sweep</td>
+                    <td class="px-gutter-md py-3 text-body-md">OCI GenAI</td>
+                    <td class="px-gutter-md py-3 font-mono text-mono-md tabular-nums">310 ms</td>
+                    <td class="px-gutter-md py-3"><span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Passed</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>

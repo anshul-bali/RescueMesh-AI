@@ -1,0 +1,402 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RescueMesh AI — Intelligence Before Impact. Coordination When It Matters.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#0B172A',
+        'dark-slate': '#17263D',
+        'teal': '#0D9488',
+        'teal-tint': '#E6F4F0',
+        'light-background': '#F8FAFC',
+        'pure-white': '#FFFFFF',
+        'critical-red': '#DC2626',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#93000B',
+        'high-severity-orange': '#F97316',
+        'high-severity-container': '#FFEDE6',
+        'on-high-severity-container': '#783200',
+        'warning-amber': '#F59E0B',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#653E00',
+        'safe-green': '#16A34A',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#005320',
+        'light-primary': '#006A61',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#89F5E7',
+        'light-on-primary-container': '#00201D',
+        'light-secondary': '#17263D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D7E3FD',
+        'light-on-secondary-container': '#101C2F',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#ECF1FF',
+        'light-surface-container-high': '#D8E5E2',
+        'light-on-surface': '#0B172A',
+        'light-on-surface-variant': '#394760',
+        'light-outline': '#697892',
+        'light-outline-variant': '#BBC7E0',
+        'dark-primary': '#4CBCAF',
+        'dark-on-primary': '#00201D',
+        'dark-primary-container': '#005049',
+        'dark-on-primary-container': '#89F5E7',
+        'dark-secondary': '#A0ABC4',
+        'dark-on-secondary': '#0B172A',
+        'dark-secondary-container': '#253145',
+        'dark-on-secondary-container': '#D7E3FD',
+        'dark-surface': '#0B172A',
+        'dark-surface-container-low': '#17263D',
+        'dark-surface-container': '#223148',
+        'dark-surface-container-high': '#394760',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#BBC7E0',
+        'dark-outline': '#8291AD',
+        'dark-outline-variant': '#394760',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      const themeBtn = document.getElementById('theme-toggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+    });
+  </script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Site Navigation -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+        <a href="#top" class="flex items-center gap-gutter-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal rounded">
+          <span class="w-8 h-8 rounded bg-deep-navy dark:bg-teal flex items-center justify-center text-pure-white">
+            <i data-lucide="radar" class="w-4 h-4" aria-hidden="true"></i>
+          </span>
+          <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">RescueMesh AI</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-gutter-lg">
+          <a href="#capabilities" class="text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change">Platform</a>
+          <a href="#ai-architecture" class="text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change">AI Architecture</a>
+          <a href="#security" class="text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change">Security</a>
+          <a href="#docs" class="text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change">Documentation</a>
+          <a href="#status" class="text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors duration-state-change">System Status</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <button id="theme-toggle" type="button" aria-label="Toggle color theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <i data-lucide="sun-moon" class="w-4 h-4" aria-hidden="true"></i>
+          </button>
+          <a href="#sign-in" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="hidden sm:inline-flex items-center justify-center px-gutter-md py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+            <span data-design-text-token="label-lg" class="text-label-lg">Sign In</span>
+          </a>
+          <a href="#demo-roles" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-deep-navy transition-colors duration-state-change">
+            <span data-design-text-token="label-lg" class="text-label-lg">Explore Demo</span>
+            <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+      <!-- Hero Section -->
+      <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-section">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-6 flex flex-col gap-gutter-md">
+            <div class="inline-flex items-center gap-gutter-sm self-start px-3 py-1 rounded-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container">
+              <i data-lucide="activity" class="w-3.5 h-3.5 text-teal" aria-hidden="true"></i>
+              <span data-design-text-token="label-md" class="text-label-md">Multi-Agent Geospatial Intelligence</span>
+            </div>
+
+            <h1 class="font-headline text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="display-lg">
+              Intelligence Before Impact. Coordination When It Matters.
+            </h1>
+
+            <p class="text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg">
+              RescueMesh AI unifies multi-sensor hazard telemetry, four collaborating AI agents, and human-approved dispatch workflows for residents, emergency coordinators, and humanitarian operations.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-gutter-sm pt-2">
+              <a href="#demo-roles" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-deep-navy transition-colors duration-state-change">
+                <i data-lucide="play" class="w-4 h-4" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg" class="text-label-lg">Explore Interactive Demo</span>
+              </a>
+              <a href="#sign-in" data-component-id="button-secondary-hero" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center px-gutter-lg py-3 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="text-label-lg">Sign In to Operations</span>
+              </a>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div>
+                <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">4 Agents</p>
+                <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Audited pipeline</p>
+              </div>
+              <div>
+                <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">100%</p>
+                <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Human-approved dispatch</p>
+              </div>
+              <div>
+                <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">&lt; 180 ms</p>
+                <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Rust / Axum API core</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Intelligence Product Preview -->
+          <div class="lg:col-span-6">
+            <div class="bg-deep-navy border border-dark-outline-variant rounded-md overflow-hidden">
+              <div class="px-gutter-md py-3 bg-dark-slate border-b border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-2.5 h-2.5 rounded-full bg-teal" aria-hidden="true"></span>
+                  <span class="font-mono text-label-md text-dark-on-surface tabular-nums">SYNTHETIC DEMO PREVIEW • SECTOR 7 BASIN</span>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-high-severity-container text-on-high-severity-container text-label-md">
+                  <i data-lucide="alert-triangle" class="w-3 h-3" aria-hidden="true"></i>
+                  High Severity
+                </span>
+              </div>
+              <div class="relative">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHAo3d0crpkqA0QsLKDoWw1LzxVEkCCfJVrkle9Pgy--hWsDc9Mdi29GA9APA8X1oxTV--BuNKMV8aPFgIOQ-zMEPBUkrrkF3tfkpa1dGU-I1PG960k2ngJytAeHZFQ8qLPFCXpyCD18Ln98kUXGVCg2go2wgH45VoT1ZNVo4t2M0CR0b5fb7ukzIcvdhG-JMyavfNCWY9ormb121y5Jyj0NeFcMBIvfzB1gRTFr4tEJ-4yM5De9LsPj1tP2Magw" alt="Geospatial river basin hazard map preview showing synthetic flood risk sector" class="w-full h-72 object-cover">
+                <div class="p-gutter-md grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm bg-dark-slate border-t border-dark-outline-variant">
+                  <div class="p-gutter-sm rounded bg-deep-navy border border-dark-outline-variant">
+                    <p class="font-mono text-label-md text-dark-on-surface-variant">EVIDENCE AGENT</p>
+                    <p class="text-body-md text-dark-on-surface mt-1">Gauge #RG-402 at 4.82 m (+0.18 m/hr). 94% source consensus.</p>
+                  </div>
+                  <div class="p-gutter-sm rounded bg-deep-navy border border-dark-outline-variant">
+                    <p class="font-mono text-label-md text-dark-on-surface-variant">COORDINATION PROPOSAL</p>
+                    <p class="text-body-md text-dark-on-surface mt-1">Pre-stage Swift-Water Unit B4. Awaiting coordinator sign-off.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Four-Agent AI System -->
+      <section id="ai-architecture" class="bg-light-surface-container dark:bg-dark-surface border-y border-light-outline-variant dark:border-dark-outline-variant py-section">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
+          <div class="max-w-2xl mb-gutter-xl">
+            <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">
+              Four Specialised AI Agents. One Auditable Chain.
+            </h2>
+            <p class="text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant mt-2">
+              Every recommendation carries explicit evidence references, uncertainty bounds, provider telemetry, and mandatory human approval before action.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <i data-lucide="radar" class="w-5 h-5 text-teal" aria-hidden="true"></i>
+                <span class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">01 / INGEST</span>
+              </div>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Evidence Agent</h3>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Correlates hydrological gauges, meteorological feeds, and field reports with source attribution and freshness checks.</p>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <i data-lucide="shield-alert" class="w-5 h-5 text-teal" aria-hidden="true"></i>
+                <span class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">02 / ASSESS</span>
+              </div>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Preparedness Agent</h3>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Generates localized household readiness checklists, shelter capacity forecasts, and accessible early-warning briefs.</p>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <i data-lucide="git-branch" class="w-5 h-5 text-teal" aria-hidden="true"></i>
+                <span class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">03 / PROPOSE</span>
+              </div>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Coordination Agent</h3>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Drafts response team task assignments and resource staging proposals for human coordinator approval.</p>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <i data-lucide="check-square" class="w-5 h-5 text-teal" aria-hidden="true"></i>
+                <span class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">04 / AUDIT</span>
+              </div>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Verification Agent</h3>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Cross-checks claims against raw sensor logs, flags low-confidence outputs, and records immutable audit trails.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Explore Demo Role Selection -->
+      <section id="demo-roles" class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-section">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-lg">
+          <div>
+            <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Explore Synthetic Demonstration Environment</h2>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+              Evaluate core workflows using explicitly labelled synthetic demonstration data. No production credentials required.
+            </p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-label-md">
+            <i data-lucide="flask-conical" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            Synthetic Demo Mode
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <a href="../coordinator-dashboard/CoordinatorCommandCentre.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change">
+            <div>
+              <div class="flex items-center justify-between mb-gutter-sm">
+                <span class="w-9 h-9 rounded bg-teal-tint dark:bg-dark-primary-container flex items-center justify-center text-light-primary dark:text-dark-primary">
+                  <i data-lucide="radio" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true"></i>
+              </div>
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Coordinator Demo</h3>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Command centre, live incident queue, resource inventory, and human approval of AI-proposed tasks.</p>
+            </div>
+            <span class="text-label-lg text-light-primary dark:text-dark-primary">Launch Command Centre</span>
+          </a>
+
+          <a href="../ai-operations-centre/AiOperationsCentre.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change">
+            <div>
+              <div class="flex items-center justify-between mb-gutter-sm">
+                <span class="w-9 h-9 rounded bg-teal-tint dark:bg-dark-primary-container flex items-center justify-center text-light-primary dark:text-dark-primary">
+                  <i data-lucide="cpu" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true"></i>
+              </div>
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">AI Operations Centre</h3>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Inspect all four agents, provider latency, confidence metrics, evidence links, and retry logs.</p>
+            </div>
+            <span class="text-label-lg text-light-primary dark:text-dark-primary">Inspect Agent Pipeline</span>
+          </a>
+
+          <a href="../disaster-intelligence-map/DisasterIntelligenceMap.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change">
+            <div>
+              <div class="flex items-center justify-between mb-gutter-sm">
+                <span class="w-9 h-9 rounded bg-teal-tint dark:bg-dark-primary-container flex items-center justify-center text-light-primary dark:text-dark-primary">
+                  <i data-lucide="map" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true"></i>
+              </div>
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Disaster Intelligence Map</h3>
+              <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Geospatial risk zones, sensor stations, shelter capacity, weather overlays, and source attribution.</p>
+            </div>
+            <span class="text-label-lg text-light-primary dark:text-dark-primary">Open Geospatial Map</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Security & Architecture Summary -->
+      <section id="security" class="bg-deep-navy text-dark-on-surface py-section border-t border-dark-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <div class="lg:col-span-6 flex flex-col gap-gutter-sm">
+            <h2 class="font-headline text-headline-lg text-dark-on-surface">Security, Privacy &amp; Operational Resilience</h2>
+            <p class="text-body-lg text-dark-on-surface-variant">
+              Built for continuous real-world operation with strict role-based access control, passkey &amp; MFA authentication, and immutable audit logging.
+            </p>
+          </div>
+          <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div class="p-gutter-md rounded-md bg-dark-slate border border-dark-outline-variant">
+              <i data-lucide="lock" class="w-5 h-5 text-teal mb-2" aria-hidden="true"></i>
+              <h3 class="font-title text-title-md text-dark-on-surface">Zero-Trust Edge &amp; API</h3>
+              <p class="text-body-md text-dark-on-surface-variant mt-1">Rust (Axum + Tokio) backend services behind Cloudflare edge protection on Oracle Cloud Infrastructure.</p>
+            </div>
+            <div class="p-gutter-md rounded-md bg-dark-slate border border-dark-outline-variant">
+              <i data-lucide="database" class="w-5 h-5 text-teal mb-2" aria-hidden="true"></i>
+              <h3 class="font-title text-title-md text-dark-on-surface">Audited Persistence</h3>
+              <p class="text-body-md text-dark-on-surface-variant mt-1">Oracle Autonomous AI Database with encrypted resident records and verifiable agent decision logs.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          RescueMesh AI — Continuous Disaster Intelligence &amp; Response Coordination
+        </p>
+        <div class="flex items-center gap-gutter-lg text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <a href="#capabilities" class="hover:text-light-primary">Capabilities</a>
+          <a href="#security" class="hover:text-light-primary">Security &amp; Privacy</a>
+          <a href="#docs" class="hover:text-light-primary">API Docs</a>
+          <a href="#status" class="hover:text-light-primary">System Status</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>

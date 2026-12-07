@@ -1,0 +1,362 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resident Dashboard — RescueMesh AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#0B172A',
+        'dark-slate': '#17263D',
+        'teal': '#0D9488',
+        'teal-tint': '#E6F4F0',
+        'light-background': '#F8FAFC',
+        'pure-white': '#FFFFFF',
+        'critical-red': '#DC2626',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#93000B',
+        'high-severity-orange': '#F97316',
+        'high-severity-container': '#FFEDE6',
+        'on-high-severity-container': '#783200',
+        'warning-amber': '#F59E0B',
+        'warning-container': '#FFEEDE',
+        'on-warning-container': '#653E00',
+        'safe-green': '#16A34A',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#005320',
+        'light-primary': '#006A61',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#89F5E7',
+        'light-on-primary-container': '#00201D',
+        'light-secondary': '#17263D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D7E3FD',
+        'light-on-secondary-container': '#101C2F',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#ECF1FF',
+        'light-surface-container-high': '#D8E5E2',
+        'light-on-surface': '#0B172A',
+        'light-on-surface-variant': '#394760',
+        'light-outline': '#697892',
+        'light-outline-variant': '#BBC7E0',
+        'dark-primary': '#4CBCAF',
+        'dark-on-primary': '#00201D',
+        'dark-primary-container': '#005049',
+        'dark-on-primary-container': '#89F5E7',
+        'dark-secondary': '#A0ABC4',
+        'dark-on-secondary': '#0B172A',
+        'dark-secondary-container': '#253145',
+        'dark-on-secondary-container': '#D7E3FD',
+        'dark-surface': '#0B172A',
+        'dark-surface-container-low': '#17263D',
+        'dark-surface-container': '#223148',
+        'dark-surface-container-high': '#394760',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#BBC7E0',
+        'dark-outline': '#8291AD',
+        'dark-outline-variant': '#394760',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      const themeBtn = document.getElementById('theme-toggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+      const reqForm = document.getElementById('assistance-form');
+      const reqStatus = document.getElementById('assistance-feedback');
+      if (reqForm && reqStatus) {
+        reqForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          reqStatus.classList.remove('hidden');
+        });
+      }
+    });
+  </script>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Synthetic Demo Banner -->
+    <div role="alert" data-component-id="alert-info" data-component-type="alert" data-component-variant="info" class="px-gutter-md py-2 bg-deep-navy text-dark-on-surface border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <i data-lucide="flask-conical" class="w-4 h-4 text-teal shrink-0" aria-hidden="true"></i>
+        <span data-design-text-token="label-md" class="text-label-md">Synthetic Demonstration Environment — Household risk status, warnings, and shelters are simulated.</span>
+      </div>
+      <div class="flex items-center gap-gutter-md">
+        <span class="font-mono text-label-md text-dark-on-surface-variant tabular-nums">ROLE: RESIDENT DEMO</span>
+        <a href="../auth-sign-in/AuthSignIn.html" class="text-label-md text-teal hover:underline">Switch Role</a>
+      </div>
+    </div>
+
+    <div class="flex-1 flex flex-col lg:flex-row">
+      <!-- Shared Application Sidebar -->
+      <aside class="w-full lg:w-64 shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b lg:border-b-0 lg:border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-lg lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+        <div class="flex flex-col gap-gutter-lg">
+          <a href="../public-home/PublicHome.html" class="flex items-center gap-gutter-sm px-2 py-1">
+            <span class="w-8 h-8 rounded bg-deep-navy dark:bg-teal flex items-center justify-center text-pure-white">
+              <i data-lucide="radar" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">RescueMesh AI</span>
+          </a>
+
+          <nav aria-label="Workspace navigation" class="flex flex-col gap-1">
+            <a href="ResidentDashboard.html" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded bg-teal-tint dark:bg-dark-primary-container text-light-primary dark:text-dark-on-primary-container font-semibold text-label-lg">
+              <i data-lucide="home" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Resident Portal</span>
+            </a>
+            <a href="../disaster-intelligence-map/DisasterIntelligenceMap.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="map" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Disaster Map</span>
+            </a>
+            <a href="../coordinator-dashboard/CoordinatorCommandCentre.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Command Centre</span>
+            </a>
+            <a href="../ai-operations-centre/AiOperationsCentre.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="cpu" class="w-4 h-4" aria-hidden="true"></i>
+              <span>AI Operations</span>
+            </a>
+            <a href="../admin-dashboard/AdminDashboard.html" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-label-lg transition-colors duration-state-change">
+              <i data-lucide="settings-2" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Admin Console</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="p-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center justify-between">
+            <span class="text-label-md text-light-on-surface dark:text-dark-on-surface">Household</span>
+            <span class="text-label-md text-on-safe-container dark:text-dark-primary">3 Members</span>
+          </div>
+          <p class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Sector 7 • Zone B</p>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <div class="flex-1 flex flex-col">
+        <header class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-3 flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Resident Preparedness &amp; Safety</h1>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Maya Lin • 418 Riverview Terrace, Sector 7</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-mono text-mono-md px-3 py-1.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              2026-12-07 02:10 UTC
+            </span>
+            <button id="theme-toggle" type="button" aria-label="Toggle color theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container">
+              <i data-lucide="sun-moon" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+        </header>
+
+        <main class="p-gutter-lg flex flex-col gap-gutter-lg">
+          <!-- Verified Emergency Warning Banner -->
+          <div role="alert" data-component-id="alert-critical" data-component-type="alert" data-component-variant="error" class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-md py-3 rounded border border-critical-red bg-critical-container text-on-critical-container">
+            <div class="flex items-center gap-gutter-sm">
+              <i data-lucide="siren" class="w-5 h-5 shrink-0" aria-hidden="true"></i>
+              <div>
+                <p class="text-label-lg">Verified Flash Flood Advisory — Sector 7 Lowlands</p>
+                <p class="text-body-md">Issued at 02:05 UTC • Prepare evacuation kit and monitor Northside Shelter route.</p>
+              </div>
+            </div>
+            <a href="#shelters" class="px-3 py-1.5 rounded bg-critical-red text-pure-white text-label-md">View Nearest Shelters</a>
+          </div>
+
+          <!-- Top Status Cards: Risk, Weather, Request Tracking -->
+          <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Location Risk Status</span>
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-high-severity-orange" aria-hidden="true"></i>
+              </div>
+              <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">High Flood Risk</p>
+              <span class="text-label-md text-on-high-severity-container bg-high-severity-container px-2 py-0.5 rounded-sm self-start">River Gauge #RG-402: 4.82 m</span>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Local Weather</span>
+                <i data-lucide="cloud-rain" class="w-4 h-4 text-teal" aria-hidden="true"></i>
+              </div>
+              <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">38 mm/hr • 14°C</p>
+              <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Wind SE 34 km/h • Heavy rain next 2h</span>
+            </article>
+
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Assistance Request</span>
+                <i data-lucide="clipboard-check" class="w-4 h-4 text-teal" aria-hidden="true"></i>
+              </div>
+              <p class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">#REQ-1042</p>
+              <span class="text-label-md text-on-safe-container bg-safe-container px-2 py-0.5 rounded-sm self-start">Assigned • Transport T1</span>
+            </article>
+          </section>
+
+          <!-- Main Grid: Map + Checklist vs Shelters + Assistance Form -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+            <!-- Left 7 Cols -->
+            <div class="xl:col-span-7 flex flex-col gap-gutter-lg">
+              <!-- Flood Risk Map -->
+              <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md overflow-hidden">
+                <div class="px-gutter-md py-3 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+                  <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Local Flood Risk Map</h2>
+                  <a href="../disaster-intelligence-map/DisasterIntelligenceMap.html" class="text-label-lg text-light-primary dark:text-dark-primary hover:underline">Open Full Map</a>
+                </div>
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCrsREhmqM-N6AUs1bPszJPenwRDdJ8bAOXxMLq3EwCjQjzCN2yGsb3TNkqDIl6T-o2_-lXQ-hP9mS3XPmzmL9tDWAvCodtdFY0tNlkqLpfIS9vbGobo6pc3UeUwbCkcfyeYCb_9xOj-p6eh9tIfQ4ITv_5VCKna5zehm3ONcQSVevcnKgDFLCtYe0ePuCdJ-EYHKncXasbaxy9aH6fhZCM6z8LrTRzDTp6KtIhVcBJZ83lpIuiiG9A1BVd8o-dPA" alt="Local flood risk map for Sector 7" class="w-full h-56 object-cover">
+              </section>
+
+              <!-- Preparedness Checklist -->
+              <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg">
+                <div class="flex items-center justify-between mb-gutter-md">
+                  <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Preparedness Checklist</h2>
+                  <span class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Preparedness Agent Guide</span>
+                </div>
+                <div class="flex flex-col gap-gutter-sm">
+                  <label class="flex items-center gap-gutter-sm p-2.5 rounded border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+                    <input type="checkbox" checked class="rounded text-teal">
+                    <span class="text-body-md">72-hour drinking water &amp; prescription medications packed</span>
+                  </label>
+                  <label class="flex items-center gap-gutter-sm p-2.5 rounded border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+                    <input type="checkbox" checked class="rounded text-teal">
+                    <span class="text-body-md">Emergency power bank charged &amp; offline shelter map saved</span>
+                  </label>
+                  <label class="flex items-center gap-gutter-sm p-2.5 rounded border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+                    <input type="checkbox" class="rounded text-teal">
+                    <span class="text-body-md">Move vehicles &amp; ground-floor valuables above 1.5 m mark</span>
+                  </label>
+                </div>
+              </section>
+            </div>
+
+            <!-- Right 5 Cols -->
+            <div class="xl:col-span-5 flex flex-col gap-gutter-lg">
+              <!-- Nearby Verified Shelters -->
+              <section id="shelters" class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+                <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Nearby Verified Shelters</h2>
+                <div class="p-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+                  <div>
+                    <p class="text-body-md font-semibold">Northside Community Hall</p>
+                    <p class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">1.4 km • 142 / 220 beds • Accessible</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Open</span>
+                </div>
+                <div class="p-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
+                  <div>
+                    <p class="text-body-md font-semibold">Eastside Civic Centre</p>
+                    <p class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">2.8 km • 120 / 120 beds • Backup power</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Open</span>
+                </div>
+              </section>
+
+              <!-- Emergency Assistance Request -->
+              <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg">
+                <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mb-gutter-sm">Request Emergency Assistance</h2>
+                <form id="assistance-form" class="flex flex-col gap-gutter-sm">
+                  <div>
+                    <label for="assist-type" class="block text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">Assistance Type</label>
+                    <select id="assist-type" class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                      <option>Mobility / Evacuation Transport</option>
+                      <option>Medical Supply Delivery</option>
+                      <option>Wellness Check</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="assist-notes" class="block text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">Household Notes</label>
+                    <textarea id="assist-notes" rows="2" placeholder="Specify mobility needs, pets, or access constraints..." class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2"></textarea>
+                  </div>
+                  <button type="submit" class="w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg hover:bg-deep-navy transition-colors duration-state-change">
+                    Submit Assistance Request
+                  </button>
+                  <p id="assistance-feedback" class="hidden text-label-md text-on-safe-container dark:text-safe-green">
+                    Synthetic demo request logged. Dispatch queue notified.
+                  </p>
+                </form>
+              </section>
+
+              <!-- Notification Preferences -->
+              <section class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-md flex items-center justify-between">
+                <div>
+                  <h3 class="text-label-lg text-light-on-surface dark:text-dark-on-surface">SMS &amp; Push Alerts</h3>
+                  <p class="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Critical &amp; High Severity enabled</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-sm bg-safe-container text-on-safe-container text-label-md">Active</span>
+              </section>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>
