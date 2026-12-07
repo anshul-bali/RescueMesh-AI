@@ -1,0 +1,81 @@
+use rescuemesh_ai_gateway::AiGatewayConfig;
+use rescuemesh_database::OracleConfig;
+use rescuemesh_security::SecurityConfig;
+use std::env;
+
+#[derive(Clone, Debug)]
+pub struct ApiConfig {
+    pub app_env: String,
+    pub host: String,
+    pub port: u16,
+    pub allowed_origins: Vec<String>,
+    pub oracle: OracleConfig,
+    pub security: SecurityConfig,
+    pub ai_gateway: AiGatewayConfig,
+}
+
+impl ApiConfig {
+    pub fn from_env() -> Self {
+        let app_env = env::var("APP_ENV").unwrap_or_else(|_| "development".to_string());
+        let host = env::var("API_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
+        let port = env::var("API_PORT")
+            .ok()
+            .and_then(|v| v.parse::<u16>().ok())
+            .unwrap_or(8080);
+
+        let allowed_origins = env::var("ALLOWED_ORIGINS")
+            .unwrap_or_else(|_| "http://localhost:5173".to_string())
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+
+        let oracle = OracleConfig {
+            user: non_empty("ORACLE_USER"),
+            password: non_empty("ORACLE_PASSWORD"),
+            connect_string: non_empty("ORACLE_CONNECT_STRING"),
+            tns_admin: non_empty("TNS_ADMIN"),
+            pool_max: env::var("ORACLE_POOL_MAX")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(4),
+        };
+
+        let security = SecurityConfig {
+            jwt_secret: env::var("JWT_SECRET")
+                .unwrap_or_else(|_| "development-only-jwt-secret-replace-me".to_string()),
+            jwt_expiry_minutes: env::var("JWT_EXPIRY_MINUTES")
+                .ok()
+                .and_then(|v| v.parse::<i64>().ok())
+                .unwrap_or(15),
+            refresh_expiry_days: env::var("REFRESH_EXPIRY_DAYS")
+                .ok()
+                .and_then(|v| v.parse::<i64>().ok())
+                .unwrap_or(7),
+            turnstile_secret_key: non_empty("TURNSTILE_SECRET_KEY"),
+        };
+
+        let ai_gateway = AiGatewayConfig {
+            gemini_api_key: non_empty("GEMINI_API_KEY"),
+            groq_api_key: non_empty("GROQ_API_KEY"),
+            openrouter_api_key: non_empty("OPENROUTER_API_KEY"),
+        };
+
+        Self {
+            app_env,
+            host,
+            port,
+            allowed_origins,
+            oracle,
+            security,
+            ai_gateway,
+        }
+    }
+}
+
+fn non_empty(key: &str) -> Option<String> {
+    env::var(key)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}

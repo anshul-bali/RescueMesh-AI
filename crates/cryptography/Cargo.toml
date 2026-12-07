@@ -1,0 +1,9 @@
+[package]
+name = "rescuemesh-cryptography"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+argon2 = { workspace = true }
+rescuemesh-domain = { path = "../domain" }
+uuid = { workspace = true }

@@ -1,0 +1,27 @@
+[package]
+name = "rescuemesh-api"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+axum = { workspace = true }
+chrono = { workspace = true }
+dotenvy = { workspace = true }
+reqwest = { workspace = true }
+rescuemesh-ai-gateway = { path = "../../crates/ai_gateway" }
+rescuemesh-database = { path = "../../crates/database" }
+rescuemesh-domain = { path = "../../crates/domain" }
+rescuemesh-identity = { path = "../../crates/identity" }
+rescuemesh-orchestration = { path = "../../crates/orchestration" }
+rescuemesh-security = { path = "../../crates/security" }
+rescuemesh-telemetry = { path = "../../crates/telemetry" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tower = { workspace = true }

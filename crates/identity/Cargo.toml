@@ -1,0 +1,13 @@
+[package]
+name = "rescuemesh-identity"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rescuemesh-cryptography = { path = "../cryptography" }
+rescuemesh-database = { path = "../database" }
+rescuemesh-domain = { path = "../domain" }
+rescuemesh-security = { path = "../security" }
+serde = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }

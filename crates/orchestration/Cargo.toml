@@ -1,0 +1,16 @@
+[package]
+name = "rescuemesh-orchestration"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rescuemesh-ai-gateway = { path = "../ai_gateway" }
+rescuemesh-coordination = { path = "../coordination" }
+rescuemesh-evidence = { path = "../evidence" }
+rescuemesh-preparedness = { path = "../preparedness" }
+rescuemesh-verification = { path = "../verification" }
+rescuemesh-weather = { path = "../weather" }
+serde = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }

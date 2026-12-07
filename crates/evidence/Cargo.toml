@@ -1,0 +1,8 @@
+[package]
+name = "rescuemesh-evidence"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rescuemesh-weather = { path = "../weather" }
+serde = { workspace = true }

@@ -1,0 +1,15 @@
+[package]
+name = "rescuemesh-worker"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+dotenvy = { workspace = true }
+reqwest = { workspace = true }
+rescuemesh-ai-gateway = { path = "../../crates/ai_gateway" }
+rescuemesh-database = { path = "../../crates/database" }
+rescuemesh-orchestration = { path = "../../crates/orchestration" }
+rescuemesh-telemetry = { path = "../../crates/telemetry" }
+rescuemesh-weather = { path = "../../crates/weather" }
+tokio = { workspace = true }
+tracing = { workspace = true }

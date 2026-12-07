@@ -1,0 +1,11 @@
+[package]
+name = "rescuemesh-database"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+oracle = { workspace = true }
+rescuemesh-domain = { path = "../domain" }
+tokio = { workspace = true }
+uuid = { workspace = true }

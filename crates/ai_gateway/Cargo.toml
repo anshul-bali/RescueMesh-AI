@@ -1,0 +1,9 @@
+[package]
+name = "rescuemesh-ai-gateway"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+reqwest = { workspace = true }
+rescuemesh-domain = { path = "../domain" }
+serde = { workspace = true }

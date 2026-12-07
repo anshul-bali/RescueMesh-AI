@@ -1,0 +1,9 @@
+[package]
+name = "rescuemesh-verification"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rescuemesh-coordination = { path = "../coordination" }
+rescuemesh-evidence = { path = "../evidence" }
+serde = { workspace = true }

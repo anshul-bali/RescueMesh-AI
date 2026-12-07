@@ -1,0 +1,12 @@
+[package]
+name = "rescuemesh-security"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+jsonwebtoken = { workspace = true }
+reqwest = { workspace = true }
+rescuemesh-domain = { path = "../domain" }
+serde = { workspace = true }
+uuid = { workspace = true }
