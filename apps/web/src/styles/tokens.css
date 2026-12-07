@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* RescueMesh AI Design System — Single Source of Truth */
+:root {
+  --rm-deep-navy: #0B172A;
+  --rm-dark-slate: #17263D;
+  --rm-teal: #0D9488;
+  --rm-teal-tint: #E6F4F0;
+  --rm-surface: #F8FAFC;
+  --rm-surface-low: #FFFFFF;
+  --rm-surface-container: #ECF1FF;
+  --rm-surface-high: #D8E5E2;
+  --rm-on-surface: #0B172A;
+  --rm-on-surface-variant: #394760;
+  --rm-outline: #697892;
+  --rm-outline-variant: #BBC7E0;
+}
+
+html.dark {
+  --rm-surface: #0B172A;
+  --rm-surface-low: #17263D;
+  --rm-surface-container: #223148;
+  --rm-surface-high: #394760;
+  --rm-on-surface: #F8FAFC;
+  --rm-on-surface-variant: #BBC7E0;
+  --rm-outline: #8291AD;
+  --rm-outline-variant: #394760;
+}
+
+@layer base {
+  body {
+    background-color: var(--rm-surface);
+    color: var(--rm-on-surface);
+    font-family: 'Instrument Sans', sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
