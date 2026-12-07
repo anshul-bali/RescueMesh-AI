@@ -34,6 +34,7 @@ impl ApiConfig {
             user: non_empty("ORACLE_USER"),
             password: non_empty("ORACLE_PASSWORD"),
             connect_string: non_empty("ORACLE_CONNECT_STRING"),
+            schema: non_empty("ORACLE_SCHEMA"),
             tns_admin: non_empty("TNS_ADMIN"),
             pool_max: env::var("ORACLE_POOL_MAX")
                 .ok()

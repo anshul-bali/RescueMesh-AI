@@ -18,6 +18,7 @@ pub struct OracleConfig {
     pub user: Option<String>,
     pub password: Option<String>,
     pub connect_string: Option<String>,
+    pub schema: Option<String>,
     pub tns_admin: Option<String>,
     pub pool_max: u32,
 }
@@ -72,6 +73,23 @@ impl OracleRepository {
         let user = self.config.user.clone().unwrap_or_default();
         let password = self.config.password.clone().unwrap_or_default();
         let dsn = self.config.connect_string.clone().unwrap_or_default();
+        let schema = self
+            .config
+            .schema
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if let Some(ref s) = schema {
+            let valid = s.len() <= 128
+                && s.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+                && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            if !valid {
+                return Err(AppError::BadRequest(
+                    "Invalid ORACLE_SCHEMA identifier".to_string(),
+                ));
+            }
+        }
 
         let task = Arc::new(task);
         let mut last_err: Option<AppError> = None;
@@ -80,10 +98,15 @@ impl OracleRepository {
             let u = user.clone();
             let p = password.clone();
             let d = dsn.clone();
+            let sch = schema.clone();
             let t = Arc::clone(&task);
 
             let res = tokio::task::spawn_blocking(move || {
                 let conn = Connection::connect(&u, &p, &d).map_err(map_oracle_error)?;
+                if let Some(ref s) = sch {
+                    conn.execute(&format!("ALTER SESSION SET CURRENT_SCHEMA = {s}"), &[])
+                        .map_err(map_oracle_error)?;
+                }
                 t(&conn)
             })
             .await
