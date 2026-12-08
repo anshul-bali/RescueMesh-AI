@@ -1,24 +1,87 @@
-# Dependencies & Build Artifacts
-node_modules/
-dist/
-.wrangler/
-target/
+# ==============================================================================
+# RescueMesh AI — Git Ignore Rules
+# ==============================================================================
 
-# Environment & Secrets (NEVER commit)
+# Environment & Secrets (NEVER commit credentials, API keys, or DB passwords)
 .env
 .env.*
 !.env.example
 !apps/web/.env.example
+!infrastructure/**/.env.example
+*.secret
+*secret*.json
+*credentials*.json
+*token*.json
+.auth/
+
+# Oracle Autonomous Database Wallets & Network Config
 wallet/
 wallets/
+**/wallet*/
 *.sso
 *.p12
+*.jks
+ewallet.*
+cwallet.*
+tnsnames.ora
+sqlnet.ora
+ojdbc.properties
+*.ora
+*.trc
+*.trm
+*.aud
+
+# Cloudflare Tunnel & Edge Secrets
+.cloudflared/
+.wrangler/
+*tunnel*.json
+!*example*.yml
+wrangler.toml.local
+cert.pem
+
+# SSH & TLS Private Keys
 *.pem
 *.key
-*.jks
+*.ppk
+*.crt
+*.p8
+id_rsa*
+id_ed25519*
+id_ecdsa*
+authorized_keys
 
-# OS & Editor
+# Rust Build Artifacts & Coverage
+target/
+**/*.rs.bk
+*.pdb
+*.profraw
+*.profdata
+
+# Node.js / React / Vite Build Artifacts
+node_modules/
+dist/
+dist-ssr/
+build/
+*.local
+*.tsbuildinfo
+.npm/
+.eslintcache
+
+# Logs, Temporary Files & Crash Dumps
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+logs/
+tmp/
+temp/
+.tmp/
+
+# OS & Editor Metadata
 .DS_Store
 Thumbs.db
+desktop.ini
 .vscode/
 .idea/
+*.swp
+*.swo
