@@ -62,8 +62,28 @@ impl OracleRepository {
         let cloned = records.to_vec();
         self.run_blocking(move |conn| {
             for rec in &cloned {
-                let fallback_evt = "evt-inc-0841".to_string();
-                let evt_id = rec.disaster_event_id.as_ref().unwrap_or(&fallback_evt);
+                let evt_id: Option<String> = if rec.organisation_id.starts_with("demo-") {
+                    rec.disaster_event_id.clone()
+                } else {
+                    Some(
+                        rec.disaster_event_id
+                            .clone()
+                            .unwrap_or_else(|| "evt-inc-0841".to_string()),
+                    )
+                };
+                if rec.organisation_id.starts_with("demo-") {
+                    let src_url = rec.source_url.clone();
+                    conn.execute(
+                        "MERGE INTO EVIDENCE_SOURCES dst
+                         USING (SELECT :1 AS id, :2 AS organisation_id, :3 AS source_code, 'synthetic_demo' AS source_type, :4 AS source_url FROM DUAL) src
+                         ON (dst.organisation_id = src.organisation_id AND dst.source_code = src.source_code)
+                         WHEN NOT MATCHED THEN
+                            INSERT (id, organisation_id, source_code, source_type, source_url, license_type, provider_status)
+                            VALUES (src.id, src.organisation_id, src.source_code, src.source_type, src.source_url, 'synthetic_demo', 'active')",
+                        &[&rec.source_id, &rec.organisation_id, &rec.source_code, &src_url],
+                    )
+                    .map_err(map_oracle_error)?;
+                }
                 let payload_str = rec.normalized_payload_json.to_string();
                 let quality = rec.quality_state.as_str().to_string();
                 let verif = rec.verification_status.as_str().to_string();
@@ -96,7 +116,7 @@ impl OracleRepository {
                     &[
                         &rec.id,
                         &rec.organisation_id,
-                        evt_id,
+                        &evt_id,
                         &rec.source_id,
                         &summary_safe,
                         &rec.confidence_pct,

@@ -933,14 +933,21 @@ impl DemoService {
             2 => {
                 let now = Utc::now();
                 let ts = now.to_rfc3339();
+                let evt_id = self
+                    .demo_repo
+                    .list_disaster_events(org_id)
+                    .await?
+                    .into_iter()
+                    .next()
+                    .map(|e| e.id);
                 let p1 = serde_json::json!({ "severity": "High", "rainfall_mm_hr": 68.5, "synthetic": true });
                 let p2 = serde_json::json!({ "severity": "High", "water_level_m": 4.92, "synthetic": true });
                 let raw_records = vec![
                     NormalizedEvidenceRecord {
                         id: format!("ev-syn-meteo-{}", Uuid::new_v4().simple()),
                         organisation_id: org_id.to_string(),
-                        disaster_event_id: None,
-                        source_id: "src-open-meteo".to_string(),
+                        disaster_event_id: evt_id.clone(),
+                        source_id: format!("src-{org_id}-open-meteo"),
                         source_code: "OPEN_METEO".to_string(),
                         source_url: "synthetic://demo/open-meteo/sector-7".to_string(),
                         observed_at: ts.clone(),
@@ -958,8 +965,8 @@ impl DemoService {
                     NormalizedEvidenceRecord {
                         id: format!("ev-syn-gauge-{}", Uuid::new_v4().simple()),
                         organisation_id: org_id.to_string(),
-                        disaster_event_id: None,
-                        source_id: "src-usgs-water".to_string(),
+                        disaster_event_id: evt_id.clone(),
+                        source_id: format!("src-{org_id}-usgs-water"),
                         source_code: "USGS_WATER".to_string(),
                         source_url: "synthetic://demo/gauge/syn-wl-701".to_string(),
                         observed_at: ts.clone(),
@@ -986,7 +993,7 @@ impl DemoService {
                     .demo_repo
                     .enqueue_agent_run_and_job(
                         org_id,
-                        None,
+                        evt_id.as_deref(),
                         &format!("demo-step2-{}", Uuid::new_v4()),
                         "demo_scenario_evidence",
                         &serde_json::json!({ "sector": "Sector 7", "synthetic": true }),

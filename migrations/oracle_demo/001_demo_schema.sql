@@ -182,7 +182,7 @@ CREATE TABLE EVIDENCE_SOURCES (
 CREATE TABLE EVIDENCE_RECORDS (
     id                      VARCHAR2(64) PRIMARY KEY,
     organisation_id         VARCHAR2(64) NOT NULL REFERENCES ORGANISATIONS(id) ON DELETE CASCADE,
-    disaster_event_id       VARCHAR2(64) NOT NULL REFERENCES DISASTER_EVENTS(id) ON DELETE CASCADE,
+    disaster_event_id       VARCHAR2(64) REFERENCES DISASTER_EVENTS(id) ON DELETE SET NULL,
     source_id               VARCHAR2(64) NOT NULL REFERENCES EVIDENCE_SOURCES(id) ON DELETE CASCADE,
     summary                 CLOB NOT NULL,
     confidence_pct          NUMBER(5, 2) NOT NULL,
@@ -344,6 +344,15 @@ CREATE TABLE AI_PROVIDER_LOGS (
     completion_tokens   NUMBER(10) DEFAULT 0 NOT NULL,
     status              VARCHAR2(24) NOT NULL,
     error_message       VARCHAR2(500),
+    created_at          TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
+);
+
+CREATE TABLE AGENT_ARTIFACTS (
+    id                  VARCHAR2(64) PRIMARY KEY,
+    agent_run_id        VARCHAR2(64) NOT NULL REFERENCES AGENT_RUNS(id) ON DELETE CASCADE,
+    artifact_type       VARCHAR2(48) NOT NULL,
+    storage_uri         VARCHAR2(255),
+    payload_json        CLOB NOT NULL,
     created_at          TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
 );
 

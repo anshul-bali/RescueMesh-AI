@@ -96,3 +96,28 @@ ON (dst.id = src.id)
 WHEN NOT MATCHED THEN
     INSERT (id, organisation_id, resource_code, resource_type, quantity_available, location_sector, status)
     VALUES (src.id, src.organisation_id, src.resource_code, src.resource_type, src.quantity_available, src.location_sector, src.status);
+
+MERGE INTO EVIDENCE_SOURCES dst
+USING (
+    SELECT 'demo-src-open-meteo' AS id, 'org-demo-template' AS organisation_id, 'OPEN_METEO' AS source_code, 'synthetic_weather' AS source_type, 0.910 AS trust_weight, 'synthetic://demo/open-meteo' AS source_url, 'synthetic_demo' AS license_type FROM DUAL
+    UNION ALL SELECT 'demo-src-usgs-water', 'org-demo-template', 'USGS_WATER', 'synthetic_river_gauge', 0.930, 'synthetic://demo/usgs-water', 'synthetic_demo' FROM DUAL
+    UNION ALL SELECT 'demo-src-gdacs', 'org-demo-template', 'GDACS', 'synthetic_disaster_alert', 0.900, 'synthetic://demo/gdacs', 'synthetic_demo' FROM DUAL
+    UNION ALL SELECT 'demo-src-noaa-nws', 'org-demo-template', 'NOAA_NWS', 'synthetic_warning_feed', 0.900, 'synthetic://demo/noaa-nws', 'synthetic_demo' FROM DUAL
+    UNION ALL SELECT 'demo-src-osm-overpass', 'org-demo-template', 'OSM_OVERPASS', 'synthetic_infrastructure', 0.850, 'synthetic://demo/osm', 'synthetic_demo' FROM DUAL
+    UNION ALL SELECT 'demo-src-iot', 'org-demo-template', 'IOT_TELEMETRY', 'synthetic_sensor_stream', 0.920, 'synthetic://demo/iot', 'synthetic_demo' FROM DUAL
+) src
+ON (dst.organisation_id = src.organisation_id AND dst.source_code = src.source_code)
+WHEN NOT MATCHED THEN
+    INSERT (id, organisation_id, source_code, source_type, trust_weight, source_url, license_type)
+    VALUES (src.id, src.organisation_id, src.source_code, src.source_type, src.trust_weight, src.source_url, src.license_type);
+
+MERGE INTO SCHEMA_MIGRATIONS dst
+USING (
+    SELECT '001_demo_schema' AS version, 'oracle-demo-v1' AS checksum FROM DUAL
+    UNION ALL SELECT '002_demo_seed_fixtures', 'oracle-demo-seed-v1' FROM DUAL
+) src
+ON (dst.version = src.version)
+WHEN NOT MATCHED THEN
+    INSERT (version, checksum) VALUES (src.version, src.checksum);
+
+COMMIT;

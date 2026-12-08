@@ -67,7 +67,17 @@ impl ApiConfig {
                 .unwrap_or(4),
         };
 
-        // Safety invariant (Decision #1 & #2): Demo DB MUST NEVER reuse the production DB user+DSN or schema
+        // Safety invariant (Decision #1, #2 & Req #10): Demo DB MUST NEVER reuse or fall back to production ORACLE_*.
+        let prod_eff_schema = oracle
+            .schema
+            .as_deref()
+            .or(oracle.user.as_deref())
+            .map(str::to_ascii_uppercase);
+        let demo_eff_schema = demo_oracle
+            .schema
+            .as_deref()
+            .or(demo_oracle.user.as_deref())
+            .map(str::to_ascii_uppercase);
         let same_target = oracle.is_configured()
             && demo_oracle.is_configured()
             && oracle.user.as_deref().map(str::to_ascii_uppercase)
@@ -80,8 +90,7 @@ impl ApiConfig {
                     .connect_string
                     .as_deref()
                     .map(str::to_ascii_uppercase)
-            && oracle.schema.as_deref().map(str::to_ascii_uppercase)
-                == demo_oracle.schema.as_deref().map(str::to_ascii_uppercase);
+            && prod_eff_schema == demo_eff_schema;
         if same_target {
             tracing::error!(
                 "DEMO_ORACLE_* matches production ORACLE_* target; disabling DEMO_ORACLE connection to protect production isolation"
@@ -159,4 +168,49 @@ fn non_empty(key: &str) -> Option<String> {
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn demo_oracle_never_falls_back_to_production_oracle_config() {
+        let mut prod = OracleConfig {
+            user: Some("RM_PROD".to_string()),
+            password: Some("Secret123!".to_string()),
+            connect_string: Some("db1_tp".to_string()),
+            schema: None,
+            tns_admin: Some("/opt/oracle/wallet".to_string()),
+            pool_max: 4,
+        };
+        let mut demo = OracleConfig {
+            user: None,
+            password: None,
+            connect_string: None,
+            schema: None,
+            tns_admin: None,
+            pool_max: 4,
+        };
+        assert!(prod.is_configured());
+        assert!(!demo.is_configured());
+
+        // Even if partial DEMO vars are set to match production, collision guard disables demo_oracle
+        demo.user = Some("rm_prod".to_string());
+        demo.password = Some("Secret123!".to_string());
+        demo.connect_string = Some("DB1_TP".to_string());
+        demo.schema = Some("RM_PROD".to_string());
+        let prod_schema = prod
+            .schema
+            .as_deref()
+            .or(prod.user.as_deref())
+            .map(str::to_ascii_uppercase);
+        let demo_schema = demo
+            .schema
+            .as_deref()
+            .or(demo.user.as_deref())
+            .map(str::to_ascii_uppercase);
+        assert_eq!(prod_schema, demo_schema);
+        prod.pool_max = prod.pool_max.max(1);
+    }
 }

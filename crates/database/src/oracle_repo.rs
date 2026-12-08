@@ -46,9 +46,27 @@ pub struct OracleRepository {
 }
 
 impl OracleRepository {
-    pub fn new(config: OracleConfig) -> Self {
+    pub fn new(mut config: OracleConfig) -> Self {
         if let Some(tns_admin) = config.tns_admin.as_deref().filter(|s| !s.is_empty()) {
-            std::env::set_var("TNS_ADMIN", tns_admin);
+            let current_tns = std::env::var("TNS_ADMIN")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            match current_tns {
+                None => {
+                    std::env::set_var("TNS_ADMIN", tns_admin);
+                }
+                Some(ref active) if active != tns_admin => {
+                    // Preserve process-wide TNS_ADMIN (e.g. production wallet) by resolving the alias
+                    // from config.tns_admin/tnsnames.ora and binding MY_WALLET_DIRECTORY per connection.
+                    if let Some(ref dsn) = config.connect_string {
+                        if let Some(resolved) = resolve_descriptor_with_wallet(tns_admin, dsn) {
+                            config.connect_string = Some(resolved);
+                        }
+                    }
+                }
+                _ => {}
+            }
         }
         let max_permits = config.pool_max.clamp(1, 16) as usize;
         Self {
@@ -154,6 +172,72 @@ pub(crate) fn fmt_ts(dt: DateTime<Utc>) -> String {
     dt.to_rfc3339_opts(SecondsFormat::Micros, false)
 }
 
+fn resolve_descriptor_with_wallet(tns_admin: &str, dsn: &str) -> Option<String> {
+    let trimmed = dsn.trim();
+    if trimmed.starts_with('(') {
+        return Some(inject_wallet_directory(trimmed, tns_admin));
+    }
+    let path = std::path::Path::new(tns_admin).join("tnsnames.ora");
+    let content = std::fs::read_to_string(path).ok()?;
+    let target = trimmed.to_ascii_lowercase();
+    let lines: Vec<&str> = content.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let l = lines[i].trim();
+        if l.is_empty() || l.starts_with('#') {
+            i += 1;
+            continue;
+        }
+        if let Some((alias, rhs)) = l.split_once('=') {
+            let matched = alias
+                .split(',')
+                .any(|a| a.trim().eq_ignore_ascii_case(&target));
+            let mut buf = rhs.trim().to_string();
+            let mut depth = buf.chars().filter(|&c| c == '(').count() as i32
+                - buf.chars().filter(|&c| c == ')').count() as i32;
+            while depth > 0 && i + 1 < lines.len() {
+                i += 1;
+                let next = lines[i].trim();
+                buf.push(' ');
+                buf.push_str(next);
+                depth += next.chars().filter(|&c| c == '(').count() as i32
+                    - next.chars().filter(|&c| c == ')').count() as i32;
+            }
+            if matched {
+                return Some(inject_wallet_directory(&buf, tns_admin));
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn inject_wallet_directory(descriptor: &str, wallet_dir: &str) -> String {
+    if descriptor
+        .to_ascii_lowercase()
+        .contains("my_wallet_directory")
+    {
+        return descriptor.to_string();
+    }
+    let lower = descriptor.to_ascii_lowercase();
+    if let Some(idx) = lower.find("(security=(") {
+        let insert_at = idx + "(security=(".len();
+        let mut out = String::with_capacity(descriptor.len() + wallet_dir.len() + 24);
+        out.push_str(&descriptor[..insert_at - 1]);
+        out.push_str(&format!("(my_wallet_directory={wallet_dir})"));
+        out.push_str(&descriptor[insert_at - 1..]);
+        out
+    } else if let Some(last_paren) = descriptor.rfind(')') {
+        let mut out = String::with_capacity(descriptor.len() + wallet_dir.len() + 36);
+        out.push_str(&descriptor[..last_paren]);
+        out.push_str(&format!("(security=(my_wallet_directory={wallet_dir}))"));
+        out.push_str(&descriptor[last_paren..]);
+        out
+    } else {
+        descriptor.to_string()
+    }
+}
+
 #[async_trait]
 impl RescueMeshRepository for OracleRepository {
     async fn ping(&self) -> DatabaseHealth {
@@ -210,11 +294,27 @@ impl RescueMeshRepository for OracleRepository {
         let ver_exp = fmt_ts(params.verification_expires_at);
 
         self.run_blocking(move |conn| {
-            let mut existing = conn
-                .query("SELECT id FROM USERS WHERE email = :1", &[&params.email])
-                .map_err(map_oracle_error)?;
-            if existing.next().is_some() {
-                return Err(AppError::Conflict("An account with this email already exists".to_string()));
+            let is_demo_org = params.organisation_id.starts_with("demo-");
+            let dup_exists = if is_demo_org {
+                let mut existing = conn
+                    .query(
+                        "SELECT u.id FROM USERS u
+                         JOIN ORGANISATION_MEMBERS om ON om.user_id = u.id
+                         WHERE u.email = :1 AND om.organisation_id = :2",
+                        &[&params.email, &params.organisation_id],
+                    )
+                    .map_err(map_oracle_error)?;
+                existing.next().is_some()
+            } else {
+                let mut existing = conn
+                    .query("SELECT id FROM USERS WHERE email = :1", &[&params.email])
+                    .map_err(map_oracle_error)?;
+                existing.next().is_some()
+            };
+            if dup_exists {
+                return Err(AppError::Conflict(
+                    "An account with this email already exists".to_string(),
+                ));
             }
 
             conn.execute(
