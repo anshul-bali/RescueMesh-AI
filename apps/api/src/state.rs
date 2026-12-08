@@ -2,9 +2,7 @@ use crate::config::ApiConfig;
 use crate::demo::DemoService;
 use rescuemesh_ai_gateway::{AiGatewayClient, AiGatewayConfig};
 use rescuemesh_cryptography::EnvelopeKeyManager;
-use rescuemesh_database::{
-    DemoSandboxRepository, OracleRepository, RescueMeshRepository,
-};
+use rescuemesh_database::{DemoSandboxRepository, OracleRepository, RescueMeshRepository};
 use rescuemesh_identity::IdentityService;
 use rescuemesh_orchestration::{AgentOrchestrator, IngestionService};
 use rescuemesh_weather::ConnectorRuntimeConfig;

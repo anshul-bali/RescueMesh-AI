@@ -195,7 +195,11 @@ impl RescueMeshRepository for DemoSandboxRepository {
         Ok(None)
     }
 
-    async fn consume_recovery_code(&self, _user_id: &str, _code_hash: &str) -> Result<bool, AppError> {
+    async fn consume_recovery_code(
+        &self,
+        _user_id: &str,
+        _code_hash: &str,
+    ) -> Result<bool, AppError> {
         Ok(false)
     }
 
@@ -389,7 +393,14 @@ impl RescueMeshRepository for DemoSandboxRepository {
         completed: bool,
     ) -> Result<(), AppError> {
         self.inner
-            .update_agent_run_state(run_id, status, current_stage, latency_ms, error_summary, completed)
+            .update_agent_run_state(
+                run_id,
+                status,
+                current_stage,
+                latency_ms,
+                error_summary,
+                completed,
+            )
             .await
     }
 
@@ -412,7 +423,9 @@ impl RescueMeshRepository for DemoSandboxRepository {
         cancelled_by: &str,
     ) -> Result<AgentRunSummary, AppError> {
         require_demo_org(org_id)?;
-        self.inner.cancel_agent_run(org_id, run_id, cancelled_by).await
+        self.inner
+            .cancel_agent_run(org_id, run_id, cancelled_by)
+            .await
     }
 
     async fn record_agent_event(
@@ -425,7 +438,14 @@ impl RescueMeshRepository for DemoSandboxRepository {
         confidence_pct: f64,
     ) -> Result<(), AppError> {
         self.inner
-            .record_agent_event(run_id, agent_name, step_order, status, output_summary, confidence_pct)
+            .record_agent_event(
+                run_id,
+                agent_name,
+                step_order,
+                status,
+                output_summary,
+                confidence_pct,
+            )
             .await
     }
 
@@ -476,7 +496,14 @@ impl RescueMeshRepository for DemoSandboxRepository {
         &self,
         org_id: &str,
         run_id: &str,
-    ) -> Result<(AgentRunSummary, Vec<AgentEventRecord>, Vec<AiProviderLogRecord>), AppError> {
+    ) -> Result<
+        (
+            AgentRunSummary,
+            Vec<AgentEventRecord>,
+            Vec<AiProviderLogRecord>,
+        ),
+        AppError,
+    > {
         require_demo_org(org_id)?;
         self.inner.get_agent_run_detail(org_id, run_id).await
     }
@@ -492,7 +519,14 @@ impl RescueMeshRepository for DemoSandboxRepository {
     ) -> Result<ProposalRecord, AppError> {
         require_demo_org(org_id)?;
         self.inner
-            .create_proposed_task(org_id, disaster_event_id, team_id, title, description, priority)
+            .create_proposed_task(
+                org_id,
+                disaster_event_id,
+                team_id,
+                title,
+                description,
+                priority,
+            )
             .await
     }
 
@@ -505,14 +539,19 @@ impl RescueMeshRepository for DemoSandboxRepository {
         if let Some(org) = org_id {
             require_demo_org(org)?;
         }
-        self.inner.enqueue_outbox_event(org_id, topic, payload).await
+        self.inner
+            .enqueue_outbox_event(org_id, topic, payload)
+            .await
     }
 
     async fn claim_and_dispatch_outbox(&self) -> Result<Vec<OutboxEventRecord>, AppError> {
         self.inner.claim_and_dispatch_outbox().await
     }
 
-    async fn list_disaster_events(&self, org_id: &str) -> Result<Vec<DisasterEventDetail>, AppError> {
+    async fn list_disaster_events(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<DisasterEventDetail>, AppError> {
         require_demo_org(org_id)?;
         self.inner.list_disaster_events(org_id).await
     }
@@ -651,7 +690,15 @@ impl RescueMeshRepository for DemoSandboxRepository {
     ) -> Result<VerificationRecordView, AppError> {
         require_demo_org(org_id)?;
         self.inner
-            .record_verification(org_id, task_id, verifier_type, outcome, confidence_pct, notes, follow_ups)
+            .record_verification(
+                org_id,
+                task_id,
+                verifier_type,
+                outcome,
+                confidence_pct,
+                notes,
+                follow_ups,
+            )
             .await
     }
 
@@ -689,7 +736,9 @@ impl RescueMeshRepository for DemoSandboxRepository {
         user_id: &str,
     ) -> Result<Vec<AssistanceRequestSummary>, AppError> {
         require_demo_org(org_id)?;
-        self.inner.list_user_assistance_requests(org_id, user_id).await
+        self.inner
+            .list_user_assistance_requests(org_id, user_id)
+            .await
     }
 
     async fn list_auth_events(&self, org_id: &str) -> Result<Vec<AuthEventRecord>, AppError> {
