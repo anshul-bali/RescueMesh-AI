@@ -35,6 +35,15 @@ fn org_of(auth: &AuthPrincipal) -> &str {
         .unwrap_or(DEFAULT_ORG_ID)
 }
 
+async fn check_demo_quota(state: &AppState, auth: &AuthPrincipal) -> Result<(), HttpError> {
+    if auth.is_demo {
+        if let Some(ref vid) = auth.visitor_id {
+            state.demo_service.increment_action_quota(vid).await?;
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct IngestRequestPayload {
     pub sector: String,
@@ -96,7 +105,8 @@ pub async fn list_disaster_events(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<DisasterEventDetail>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(state.repo.list_disaster_events(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_disaster_events(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -111,10 +121,9 @@ pub async fn create_disaster_event(
     Json(payload): Json<CreateDisasterEventPayload>,
 ) -> Result<(StatusCode, Json<DisasterEventDetail>), HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
-    let rec = state
-        .repo
-        .create_disaster_event(org_of(&auth), &payload)
-        .await?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let rec = repo.create_disaster_event(org_of(&auth), &payload).await?;
     Ok((StatusCode::CREATED, Json(rec)))
 }
 
@@ -128,7 +137,8 @@ pub async fn list_risk_zones(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<RiskZoneRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::WarningsRead)?;
-    Ok(Json(state.repo.list_risk_zones(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_risk_zones(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -143,7 +153,9 @@ pub async fn create_risk_zone(
     Json(payload): Json<CreateRiskZonePayload>,
 ) -> Result<(StatusCode, Json<RiskZoneRecord>), HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
-    let rec = state.repo.create_risk_zone(org_of(&auth), &payload).await?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let rec = repo.create_risk_zone(org_of(&auth), &payload).await?;
     Ok((StatusCode::CREATED, Json(rec)))
 }
 
@@ -157,9 +169,8 @@ pub async fn list_evidence(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<NormalizedEvidenceRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(
-        state.repo.list_evidence_records(org_of(&auth), 50).await?,
-    ))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_evidence_records(org_of(&auth), 50).await?))
 }
 
 #[utoipa::path(
@@ -172,7 +183,8 @@ pub async fn list_intelligence_sources(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<IngestionProviderStatus>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(state.repo.list_evidence_sources(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_evidence_sources(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -187,6 +199,12 @@ pub async fn ingest_intelligence(
     Json(payload): Json<IngestRequestPayload>,
 ) -> Result<Json<IngestResponsePayload>, HttpError> {
     require_permission(&auth.user.role, Permission::IntelligenceIngest)?;
+    if auth.is_demo || auth.user.role.is_demo() {
+        return Err(HttpError(AppError::Forbidden(
+            "External live upstream ingestion is disabled in public demo sessions; use the synthetic Explore Demo scenario.".to_string(),
+        )));
+    }
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = org_of(&auth).to_string();
     let target = IngestionTarget {
         organisation_id: org_id,
@@ -198,7 +216,7 @@ pub async fn ingest_intelligence(
     };
     let batch = state
         .ingestion
-        .ingest_target(state.repo.as_ref(), &target)
+        .ingest_target(repo.as_ref(), &target)
         .await?;
     Ok(Json(IngestResponsePayload {
         ingested_count: batch.records.len(),
@@ -223,15 +241,14 @@ pub async fn ingest_sensor_reading(
     Json(payload): Json<IotSensorIngestPayload>,
 ) -> Result<(StatusCode, Json<SensorReadingRecord>), HttpError> {
     require_permission(&auth.user.role, Permission::SensorsIngest)?;
+    check_demo_quota(&state, &auth).await?;
     if payload.sensor_code.trim().is_empty() || payload.metric_name.trim().is_empty() {
         return Err(HttpError(AppError::BadRequest(
             "sensor_code and metric_name are required".to_string(),
         )));
     }
-    let rec = state
-        .repo
-        .insert_sensor_reading(org_of(&auth), &payload)
-        .await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let rec = repo.insert_sensor_reading(org_of(&auth), &payload).await?;
     Ok((StatusCode::CREATED, Json(rec)))
 }
 
@@ -245,11 +262,9 @@ pub async fn list_weather_observations(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<WeatherObservationRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::WarningsRead)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     Ok(Json(
-        state
-            .repo
-            .list_weather_observations(org_of(&auth), 50)
-            .await?,
+        repo.list_weather_observations(org_of(&auth), 50).await?,
     ))
 }
 
@@ -263,7 +278,8 @@ pub async fn list_alerts(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<EmergencyAlertRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::WarningsRead)?;
-    Ok(Json(state.repo.list_alerts(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_alerts(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -278,13 +294,11 @@ pub async fn create_alert(
     Json(payload): Json<CreateAlertPayload>,
 ) -> Result<(StatusCode, Json<EmergencyAlertRecord>), HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = org_of(&auth);
-    let rec = state
-        .repo
-        .create_alert(org_id, &auth.user.id, &payload)
-        .await?;
-    let _ = state
-        .repo
+    let rec = repo.create_alert(org_id, &auth.user.id, &payload).await?;
+    let _ = repo
         .enqueue_outbox_event(
             Some(org_id),
             "alert.issued",
@@ -308,9 +322,8 @@ pub async fn list_assistance_requests(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<AssistanceRequestSummary>>, HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
-    Ok(Json(
-        state.repo.list_assistance_requests(org_of(&auth)).await?,
-    ))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_assistance_requests(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -323,10 +336,9 @@ pub async fn get_preparedness_plan(
     auth: AuthPrincipal,
 ) -> Result<Json<Option<PreparednessPlanRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::PreparednessManageOwn)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     Ok(Json(
-        state
-            .repo
-            .get_preparedness_plan(org_of(&auth), &auth.user.id)
+        repo.get_preparedness_plan(org_of(&auth), &auth.user.id)
             .await?,
     ))
 }
@@ -343,8 +355,9 @@ pub async fn upsert_preparedness_plan(
     Json(payload): Json<UpsertPreparednessPlanPayload>,
 ) -> Result<Json<PreparednessPlanRecord>, HttpError> {
     require_permission(&auth.user.role, Permission::PreparednessManageOwn)?;
-    let rec = state
-        .repo
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let rec = repo
         .upsert_preparedness_plan(org_of(&auth), &auth.user.id, &payload)
         .await?;
     Ok(Json(rec))
@@ -360,7 +373,8 @@ pub async fn list_shelters_route(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<ShelterRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::WarningsRead)?;
-    Ok(Json(state.repo.list_shelters(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_shelters(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -375,7 +389,9 @@ pub async fn create_shelter(
     Json(payload): Json<CreateShelterPayload>,
 ) -> Result<(StatusCode, Json<ShelterRecord>), HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
-    let rec = state.repo.create_shelter(org_of(&auth), &payload).await?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let rec = repo.create_shelter(org_of(&auth), &payload).await?;
     Ok((StatusCode::CREATED, Json(rec)))
 }
 
@@ -393,11 +409,10 @@ pub async fn update_shelter(
     Json(payload): Json<UpdateShelterPayload>,
 ) -> Result<Json<ShelterRecord>, HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     Ok(Json(
-        state
-            .repo
-            .update_shelter(org_of(&auth), &code, &payload)
-            .await?,
+        repo.update_shelter(org_of(&auth), &code, &payload).await?,
     ))
 }
 
@@ -411,7 +426,8 @@ pub async fn list_resources(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<EmergencyResourceRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(state.repo.list_resources(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_resources(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -426,7 +442,9 @@ pub async fn create_resource(
     Json(payload): Json<CreateResourcePayload>,
 ) -> Result<(StatusCode, Json<EmergencyResourceRecord>), HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
-    let rec = state.repo.create_resource(org_of(&auth), &payload).await?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let rec = repo.create_resource(org_of(&auth), &payload).await?;
     Ok((StatusCode::CREATED, Json(rec)))
 }
 
@@ -440,7 +458,8 @@ pub async fn list_teams(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<ResponseTeamRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(state.repo.list_teams(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_teams(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -455,7 +474,9 @@ pub async fn create_team(
     Json(payload): Json<CreateResponseTeamPayload>,
 ) -> Result<(StatusCode, Json<ResponseTeamRecord>), HttpError> {
     require_permission(&auth.user.role, Permission::OperationsManage)?;
-    let rec = state.repo.create_team(org_of(&auth), &payload).await?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let rec = repo.create_team(org_of(&auth), &payload).await?;
     Ok((StatusCode::CREATED, Json(rec)))
 }
 
@@ -469,7 +490,8 @@ pub async fn list_verifications(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<VerificationRecordView>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(state.repo.list_verifications(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_verifications(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -484,10 +506,12 @@ pub async fn submit_verification(
     Json(payload): Json<VerifyTaskPayload>,
 ) -> Result<Json<VerifyTaskResponse>, HttpError> {
     require_permission(&auth.user.role, Permission::VerificationDecide)?;
-    let (agent_output, record) = state
-        .orchestrator
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let orch = state.orchestrator_for(auth.is_demo, &auth.user)?;
+    let (agent_output, record) = orch
         .verify_task_completion(
-            state.repo.as_ref(),
+            repo.as_ref(),
             org_of(&auth),
             &payload.task_id,
             &payload.completion_notes,
@@ -510,10 +534,9 @@ pub async fn list_notifications(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<NotificationRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::NotificationsRead)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     Ok(Json(
-        state
-            .repo
-            .list_notifications(org_of(&auth), Some(&auth.user.id))
+        repo.list_notifications(org_of(&auth), Some(&auth.user.id))
             .await?,
     ))
 }
@@ -528,7 +551,8 @@ pub async fn list_agent_runs(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<AgentRunSummary>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(state.repo.list_agent_runs(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_agent_runs(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -541,31 +565,38 @@ pub async fn start_agent_run(
     State(state): State<AppState>,
     auth: AuthPrincipal,
     Query(query): Query<StartRunQuery>,
-    Json(payload): Json<StartAgentRunPayload>,
+    Json(mut payload): Json<StartAgentRunPayload>,
 ) -> Result<Json<EnqueueRunResponse>, HttpError> {
     require_permission(&auth.user.role, Permission::AgentRunManage)?;
+    check_demo_quota(&state, &auth).await?;
+    if auth.is_demo {
+        payload.trigger_live_ingestion = Some(false);
+    }
+    let repo = Arc::clone(state.repo_for(auth.is_demo, &auth.user)?);
+    let orch = Arc::clone(state.orchestrator_for(auth.is_demo, &auth.user)?);
+    let ingestion_opt = if auth.is_demo {
+        None
+    } else {
+        Some(Arc::clone(&state.ingestion))
+    };
+
     let org_id = org_of(&auth).to_string();
-    let (mut run, _, created) = state
-        .orchestrator
-        .enqueue_workflow(state.repo.as_ref(), &org_id, &payload)
+    let (mut run, _, created) = orch
+        .enqueue_workflow(repo.as_ref(), &org_id, &payload)
         .await?;
 
     if created {
         if query.sync.unwrap_or(false) {
-            if let Ok(Some(res)) = state
-                .orchestrator
-                .process_next_job(state.repo.as_ref(), "api-sync", Some(&state.ingestion))
+            if let Ok(Some(res)) = orch
+                .process_next_job(repo.as_ref(), "api-sync", ingestion_opt.as_deref())
                 .await
             {
                 run = res.run;
             }
         } else {
-            let orch = Arc::clone(&state.orchestrator);
-            let repo = Arc::clone(&state.repo);
-            let ing = Arc::clone(&state.ingestion);
             tokio::spawn(async move {
                 let _ = orch
-                    .process_next_job(repo.as_ref(), "api-async", Some(ing.as_ref()))
+                    .process_next_job(repo.as_ref(), "api-async", ingestion_opt.as_deref())
                     .await;
             });
         }
@@ -586,7 +617,8 @@ pub async fn get_agent_run_detail(
     auth: AuthPrincipal,
 ) -> Result<Json<AgentRunDetailResponse>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    let (run, events, provider_logs) = state.repo.get_agent_run_detail(org_of(&auth), &id).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let (run, events, provider_logs) = repo.get_agent_run_detail(org_of(&auth), &id).await?;
     Ok(Json(AgentRunDetailResponse {
         run,
         events,
@@ -606,9 +638,11 @@ pub async fn cancel_agent_run(
     auth: AuthPrincipal,
 ) -> Result<Json<AgentRunSummary>, HttpError> {
     require_permission(&auth.user.role, Permission::AgentRunManage)?;
-    let summary = state
-        .orchestrator
-        .cancel_workflow(state.repo.as_ref(), org_of(&auth), &id, &auth.user.id)
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let orch = state.orchestrator_for(auth.is_demo, &auth.user)?;
+    let summary = orch
+        .cancel_workflow(repo.as_ref(), org_of(&auth), &id, &auth.user.id)
         .await?;
     Ok(Json(summary))
 }
@@ -618,7 +652,8 @@ pub async fn ai_gateway_metrics(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<ProviderHealthMetric>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
-    Ok(Json(state.orchestrator.gateway.metrics_snapshot().await))
+    let orch = state.orchestrator_for(auth.is_demo, &auth.user)?;
+    Ok(Json(orch.gateway.metrics_snapshot().await))
 }
 
 #[utoipa::path(
@@ -638,7 +673,8 @@ pub async fn events_stream(
         .and_then(|v| v.to_str().ok())
         .map(ToString::to_string);
 
-    let rx = state.orchestrator.subscribe();
+    let orch = state.orchestrator_for(auth.is_demo, &auth.user)?;
+    let rx = orch.subscribe();
     let initial = Event::default()
         .id(last_id.unwrap_or_else(|| "init".to_string()))
         .event("connected")
@@ -680,10 +716,9 @@ pub async fn list_my_assistance(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<AssistanceRequestSummary>>, HttpError> {
     require_permission(&auth.user.role, Permission::AssistanceCreate)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     Ok(Json(
-        state
-            .repo
-            .list_user_assistance_requests(org_of(&auth), &auth.user.id)
+        repo.list_user_assistance_requests(org_of(&auth), &auth.user.id)
             .await?,
     ))
 }
@@ -698,7 +733,8 @@ pub async fn list_auth_events(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<AuthEventRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::AuditRead)?;
-    Ok(Json(state.repo.list_auth_events(org_of(&auth)).await?))
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    Ok(Json(repo.list_auth_events(org_of(&auth)).await?))
 }
 
 #[utoipa::path(
@@ -715,8 +751,18 @@ pub async fn admin_update_user(
     Json(payload): Json<AdminUpdateUserPayload>,
 ) -> Result<Json<OrganisationMemberView>, HttpError> {
     require_permission(&auth.user.role, Permission::OrganisationManageMembers)?;
-    let updated = state
-        .repo
+    check_demo_quota(&state, &auth).await?;
+    if auth.is_demo {
+        if let Some(ref role) = payload.role {
+            if !role.is_demo() {
+                return Err(HttpError(AppError::Forbidden(
+                    "Demo admin cannot promote accounts to production roles".to_string(),
+                )));
+            }
+        }
+    }
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let updated = repo
         .admin_update_user(org_of(&auth), &user_id, &auth.user, &payload)
         .await?;
     Ok(Json(updated))

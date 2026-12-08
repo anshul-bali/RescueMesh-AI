@@ -1,9 +1,12 @@
+pub mod demo_repo;
+mod mem_store;
 mod ops_oracle;
 pub mod oracle_repo;
 
 #[cfg(any(test, feature = "test-utils"))]
 pub mod test_repo;
 
+pub use demo_repo::DemoSandboxRepository;
 pub use oracle_repo::{OracleConfig, OracleRepository};
 
 use async_trait::async_trait;
@@ -427,4 +430,31 @@ pub trait RescueMeshRepository: Send + Sync {
         actor: &PublicUser,
         payload: &AdminUpdateUserPayload,
     ) -> Result<OrganisationMemberView, AppError>;
+
+    async fn ensure_organisation(
+        &self,
+        org_id: &str,
+        slug: &str,
+        name: &str,
+        org_type: &str,
+    ) -> Result<(), AppError>;
+    async fn purge_organisation(&self, org_id: &str) -> Result<(), AppError>;
+    #[allow(clippy::too_many_arguments)]
+    async fn insert_weather_observation(
+        &self,
+        org_id: &str,
+        station_code: &str,
+        sector: &str,
+        rainfall_mm_hr: f64,
+        temperature_c: f64,
+        wind_kmh: f64,
+        wind_direction: &str,
+    ) -> Result<WeatherObservationRecord, AppError>;
+    async fn complete_proposed_task(
+        &self,
+        org_id: &str,
+        task_id: &str,
+        actor: &PublicUser,
+        completion_note: &str,
+    ) -> Result<ProposalRecord, AppError>;
 }

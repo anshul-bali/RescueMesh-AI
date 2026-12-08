@@ -64,13 +64,13 @@ export function PublicHeader() {
           >
             <span className="text-label-lg">Sign In</span>
           </Link>
-          <a
-            href="#demo-roles"
+          <Link
+            to="/demo"
             className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-deep-navy transition-colors duration-state-change"
           >
             <span className="text-label-lg">Explore Demo</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </a>
+          </Link>
         </div>
       </div>
     </header>

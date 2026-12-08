@@ -28,7 +28,7 @@ const DEFAULT_CHECKLIST: PreparednessChecklistItem[] = DEMO_CHECKLIST_ITEMS.map(
 }));
 
 export function ResidentDashboardPage() {
-  const { user, isDemoMode, activeRole, refreshUser } = useAuth();
+  const { user, isDemoMode, isServerDemoSession, activeRole, refreshUser } = useAuth();
   const queryClient = useQueryClient();
 
   const [assistType, setAssistType] = useState('Mobility / Evacuation Transport');
@@ -644,7 +644,15 @@ export function ResidentDashboardPage() {
 
               {!user.mfa_enabled ? (
                 <div className="flex flex-col gap-2">
-                  {!mfaSecret ? (
+                  {isServerDemoSession ? (
+                    <Button
+                      variant="secondary"
+                      disabled
+                      title="MFA enrollment is disabled inside public demonstration sandboxes"
+                    >
+                      Enroll TOTP MFA (Disabled in Demo)
+                    </Button>
+                  ) : !mfaSecret ? (
                     <Button variant="secondary" onClick={handleEnrollMfa}>
                       Enroll TOTP MFA
                     </Button>

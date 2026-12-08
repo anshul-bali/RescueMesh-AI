@@ -27,9 +27,13 @@ export function PublicHomepage() {
   const { enterDemo } = useAuth();
   const navigate = useNavigate();
 
-  const openDemo = (role: DemoRole, path: string) => {
-    enterDemo(role);
-    navigate(path);
+  const openDemo = async (role: DemoRole, path: string) => {
+    try {
+      await enterDemo(role);
+      navigate(path);
+    } catch {
+      navigate('/demo');
+    }
   };
   return (
     <div className="min-h-screen flex flex-col">
@@ -55,13 +59,13 @@ export function PublicHomepage() {
               </p>
 
               <div className="flex flex-wrap items-center gap-gutter-sm pt-2">
-                <a
-                  href="#demo-roles"
+                <Link
+                  to="/demo"
                   className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-deep-navy transition-colors duration-state-change"
                 >
                   <Play className="w-4 h-4" aria-hidden="true" />
                   <span className="text-label-lg">Explore Interactive Demo</span>
-                </a>
+                </Link>
                 <Link
                   to="/auth"
                   className="inline-flex items-center justify-center px-gutter-lg py-3 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container transition-colors duration-state-change"

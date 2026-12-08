@@ -173,9 +173,20 @@ export function AuthPage() {
     }
   };
 
-  const launchDemo = (role: DemoRole, path: string) => {
-    enterDemo(role);
-    navigate(path);
+  const launchDemo = async (role: DemoRole, path: string) => {
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      await enterDemo(role);
+      navigate(path);
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Unable to start demonstration session.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const tabs: Array<{ id: AuthTab; label: string }> = [
@@ -544,42 +555,53 @@ export function AuthPage() {
           {/* Panel 4: Demonstration Account Selection */}
           {activeTab === 'demo' ? (
             <div role="tabpanel" className="flex flex-col gap-gutter-sm">
-              <p className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Isolated synthetic sandbox — clearly marked and never mixed with real Oracle Database records.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Server-issued, short-lived, isolated sandboxes — never mixed with production Oracle records.
+                </p>
+                <Link to="/demo" className="text-label-md text-light-primary dark:text-dark-primary hover:underline">
+                  Open 8-Step Explore Demo
+                </Link>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
                 <button
                   type="button"
-                  onClick={() => launchDemo('demo_resident', '/resident')}
+                  disabled={submitting}
+                  onClick={() => void launchDemo('demo_resident', '/resident')}
                   className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1 text-left"
                 >
                   <span className="text-label-lg text-light-primary dark:text-dark-primary">
                     Resident Demo
                   </span>
+                  <span className="font-mono text-label-md">resident@demo.rescuemesh.ai</span>
                   <span className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     Alerts, shelters &amp; checklist
                   </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => launchDemo('demo_coordinator', '/coordinator')}
+                  disabled={submitting}
+                  onClick={() => void launchDemo('demo_coordinator', '/coordinator')}
                   className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1 text-left"
                 >
                   <span className="text-label-lg text-light-primary dark:text-dark-primary">
                     Coordinator Demo
                   </span>
+                  <span className="font-mono text-label-md">coordinator@demo.rescuemesh.ai</span>
                   <span className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     Dispatch &amp; AI approvals
                   </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => launchDemo('demo_administrator', '/admin')}
+                  disabled={submitting}
+                  onClick={() => void launchDemo('demo_administrator', '/admin')}
                   className="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant hover:border-teal flex flex-col gap-1 text-left"
                 >
                   <span className="text-label-lg text-light-primary dark:text-dark-primary">
                     Admin Demo
                   </span>
+                  <span className="font-mono text-label-md">admin@demo.rescuemesh.ai</span>
                   <span className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     RBAC, logs &amp; API health
                   </span>

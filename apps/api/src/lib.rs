@@ -1,4 +1,6 @@
 pub mod config;
+pub mod demo;
+pub mod demo_routes;
 pub mod error;
 pub mod openapi;
 pub mod ops_routes;

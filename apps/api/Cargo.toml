@@ -9,12 +9,14 @@ chrono = { workspace = true }
 dotenvy = { workspace = true }
 reqwest = { workspace = true }
 rescuemesh-ai-gateway = { path = "../../crates/ai_gateway" }
+rescuemesh-coordination = { path = "../../crates/coordination" }
 rescuemesh-cryptography = { path = "../../crates/cryptography" }
 rescuemesh-database = { path = "../../crates/database" }
 rescuemesh-domain = { path = "../../crates/domain" }
 rescuemesh-evidence = { path = "../../crates/evidence" }
 rescuemesh-identity = { path = "../../crates/identity" }
 rescuemesh-orchestration = { path = "../../crates/orchestration" }
+rescuemesh-preparedness = { path = "../../crates/preparedness" }
 rescuemesh-security = { path = "../../crates/security" }
 rescuemesh-telemetry = { path = "../../crates/telemetry" }
 rescuemesh-verification = { path = "../../crates/verification" }

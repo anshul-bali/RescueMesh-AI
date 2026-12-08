@@ -480,6 +480,71 @@ export interface OpenApiSpec {
   paths: Record<string, Record<string, { summary?: string; description?: string }>>;
 }
 
+export interface DemoRoleIdentity {
+  role: UserRole;
+  email: string;
+  display_name: string;
+  summary: string;
+}
+
+export interface DemoEnvironmentStatus {
+  enabled: boolean;
+  backend_mode: string;
+  dedicated_demo_oracle_configured: boolean;
+  ai_mode: string;
+  live_ai_allowed: boolean;
+  session_ttl_minutes: number;
+  actions_quota_per_session: number;
+  active_visitors: number;
+  demo_identities: DemoRoleIdentity[];
+}
+
+export interface DemoSessionRequest {
+  role: string;
+  reset_visitor?: boolean;
+}
+
+export interface DemoSessionResponse {
+  session_token: string;
+  csrf_token: string;
+  user: AuthUser;
+  visitor_id: string;
+  expires_at: string;
+  ttl_minutes: number;
+  backend_mode: string;
+  ai_mode: string;
+  actions_used: number;
+  actions_quota: number;
+}
+
+export interface DemoScenarioStepView {
+  step_number: number;
+  title: string;
+  actor_role: string;
+  required_role?: UserRole | null;
+  status: string;
+  summary: string;
+  artifact_ids: string[];
+  completed_at?: string | null;
+}
+
+export interface DemoScenarioState {
+  visitor_id?: string | null;
+  organisation_id?: string | null;
+  active_role?: UserRole | null;
+  active_email?: string | null;
+  expires_at?: string | null;
+  actions_used: number;
+  actions_quota: number;
+  backend_mode: string;
+  ai_mode: string;
+  current_step: number;
+  latest_run_id?: string | null;
+  latest_task_id?: string | null;
+  latest_request_id?: string | null;
+  steps: DemoScenarioStepView[];
+}
+
 export const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '';
 
@@ -757,4 +822,22 @@ export const apiClient = {
     }),
   getAuditLogs: () => apiFetch<AuditLogRecord[]>('/api/v1/admin/audit-logs'),
   getAuthEvents: () => apiFetch<AuthEventRecord[]>('/api/v1/admin/auth-events'),
+
+  // Public Restricted Demo Environment
+  getDemoStatus: () => apiFetch<DemoEnvironmentStatus>('/api/v1/demo/status'),
+  createDemoSession: (payload: DemoSessionRequest) =>
+    apiFetch<DemoSessionResponse>('/api/v1/demo/session', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getDemoScenario: () => apiFetch<DemoScenarioState>('/api/v1/demo/scenario'),
+  runDemoScenarioStep: (step?: number) =>
+    apiFetch<DemoScenarioState>('/api/v1/demo/scenario/step', {
+      method: 'POST',
+      body: JSON.stringify({ step: step ?? null }),
+    }),
+  resetDemoScenario: () =>
+    apiFetch<DemoScenarioState>('/api/v1/demo/scenario/reset', {
+      method: 'POST',
+    }),
 };

@@ -4,19 +4,31 @@ import {
   apiClient,
   setCsrfToken,
   type AuthUser,
+  type DemoSessionResponse,
   type RegisterResponse,
   type UserRole,
 } from './api';
 
 export type DemoRole = 'demo_resident' | 'demo_coordinator' | 'demo_administrator';
 
+export interface DemoSessionMetadata {
+  visitorId: string;
+  expiresAt: string;
+  backendMode: string;
+  aiMode: string;
+  actionsUsed: number;
+  actionsQuota: number;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   isHydrating: boolean;
   isDemoMode: boolean;
+  isServerDemoSession: boolean;
+  demoMeta: DemoSessionMetadata | null;
   demoRole: DemoRole;
   activeRole: UserRole | null;
-  enterDemo: (role: DemoRole) => void;
+  enterDemo: (role: DemoRole, resetVisitor?: boolean) => Promise<DemoSessionResponse>;
   exitDemo: () => void;
   setDemoRole: (role: DemoRole) => void;
   login: (
@@ -33,6 +45,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const DEMO_MODE_KEY = 'rescuemesh-demo-mode';
 const DEMO_ROLE_KEY = 'rescuemesh-demo-role';
+const DEMO_META_KEY = 'rescuemesh-demo-meta';
 
 export function routeForRole(role: UserRole): string {
   switch (role) {
@@ -68,6 +81,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return false;
     return window.sessionStorage.getItem(DEMO_MODE_KEY) === 'true';
   });
+  const [demoMeta, setDemoMeta] = useState<DemoSessionMetadata | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = window.sessionStorage.getItem(DEMO_META_KEY);
+      return raw ? (JSON.parse(raw) as DemoSessionMetadata) : null;
+    } catch {
+      return null;
+    }
+  });
   const [demoRole, setDemoRoleState] = useState<DemoRole>(() => {
     if (typeof window === 'undefined') return 'demo_coordinator';
     const saved = window.sessionStorage.getItem(DEMO_ROLE_KEY);
@@ -85,6 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsDemoMode(false);
       if (typeof window !== 'undefined') {
         window.sessionStorage.removeItem(DEMO_MODE_KEY);
+        if (!me.role.startsWith('demo_')) {
+          window.sessionStorage.removeItem(DEMO_META_KEY);
+          setDemoMeta(null);
+        }
       }
       return me;
     } catch {
@@ -106,18 +132,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const enterDemo = (role: DemoRole) => {
+  const enterDemo = async (
+    role: DemoRole,
+    resetVisitor = false,
+  ): Promise<DemoSessionResponse> => {
     setDemoRole(role);
-    setIsDemoMode(true);
+    const res = await apiClient.createDemoSession({
+      role,
+      reset_visitor: resetVisitor,
+    });
+    const meta: DemoSessionMetadata = {
+      visitorId: res.visitor_id,
+      expiresAt: res.expires_at,
+      backendMode: res.backend_mode,
+      aiMode: res.ai_mode,
+      actionsUsed: res.actions_used,
+      actionsQuota: res.actions_quota,
+    };
+    setCsrfToken(res.csrf_token);
+    setUser(res.user);
+    setDemoMeta(meta);
+    setIsDemoMode(false);
     if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(DEMO_MODE_KEY, 'true');
+      window.sessionStorage.removeItem(DEMO_MODE_KEY);
+      window.sessionStorage.setItem(DEMO_META_KEY, JSON.stringify(meta));
     }
+    queryClient.clear();
+    return res;
   };
 
   const exitDemo = () => {
     setIsDemoMode(false);
+    setDemoMeta(null);
     if (typeof window !== 'undefined') {
       window.sessionStorage.removeItem(DEMO_MODE_KEY);
+      window.sessionStorage.removeItem(DEMO_META_KEY);
     }
   };
 
@@ -155,6 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const isServerDemoSession = Boolean(user?.role.startsWith('demo_'));
   const activeRole: UserRole | null = user ? user.role : isDemoMode ? demoRole : null;
 
   return (
@@ -163,6 +213,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isHydrating,
         isDemoMode,
+        isServerDemoSession,
+        demoMeta,
         demoRole,
         activeRole,
         enterDemo,

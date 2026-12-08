@@ -808,3 +808,79 @@ pub struct AdminUpdateUserPayload {
     pub role: Option<UserRole>,
     pub is_active: Option<bool>,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct DemoRoleIdentity {
+    pub role: UserRole,
+    pub email: String,
+    pub display_name: String,
+    pub summary: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct DemoSessionRequest {
+    pub role: String,
+    pub reset_visitor: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct DemoSessionResponse {
+    pub session_token: String,
+    pub csrf_token: String,
+    pub user: PublicUser,
+    pub visitor_id: String,
+    pub expires_at: String,
+    pub ttl_minutes: i64,
+    pub backend_mode: String,
+    pub ai_mode: String,
+    pub actions_used: u32,
+    pub actions_quota: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct DemoScenarioStepView {
+    pub step_number: u8,
+    pub title: String,
+    pub actor_role: String,
+    pub required_role: Option<UserRole>,
+    pub status: String,
+    pub summary: String,
+    pub artifact_ids: Vec<String>,
+    pub completed_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct DemoScenarioState {
+    pub visitor_id: Option<String>,
+    pub organisation_id: Option<String>,
+    pub active_role: Option<UserRole>,
+    pub active_email: Option<String>,
+    pub expires_at: Option<String>,
+    pub actions_used: u32,
+    pub actions_quota: u32,
+    pub backend_mode: String,
+    pub ai_mode: String,
+    pub current_step: u8,
+    pub latest_run_id: Option<String>,
+    pub latest_task_id: Option<String>,
+    pub latest_request_id: Option<String>,
+    pub steps: Vec<DemoScenarioStepView>,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct DemoScenarioStepRequest {
+    pub step: Option<u8>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub struct DemoEnvironmentStatus {
+    pub enabled: bool,
+    pub backend_mode: String,
+    pub dedicated_demo_oracle_configured: bool,
+    pub ai_mode: String,
+    pub live_ai_allowed: bool,
+    pub session_ttl_minutes: i64,
+    pub actions_quota_per_session: u32,
+    pub active_visitors: usize,
+    pub demo_identities: Vec<DemoRoleIdentity>,
+}

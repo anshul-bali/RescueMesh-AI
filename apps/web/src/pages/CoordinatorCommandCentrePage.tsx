@@ -28,7 +28,7 @@ const URGENCY_TONE: Record<string, BadgeTone> = {
 };
 
 export function CoordinatorCommandCentrePage() {
-  const { user, isDemoMode, activeRole } = useAuth();
+  const { user, isDemoMode, isServerDemoSession, activeRole } = useAuth();
   const queryClient = useQueryClient();
 
   const [demoProposals, setDemoProposals] = useState<ProposalRecord[]>(DEMO_PROPOSALS);
@@ -218,14 +218,25 @@ export function CoordinatorCommandCentrePage() {
       subtitle="Live Disaster Intelligence • Assistance Triage • Human Approval & Verification"
       headerControls={
         !isDemoMode ? (
-          <Button
-            variant="secondary"
-            disabled={ingestMutation.isPending}
-            onClick={() => ingestMutation.mutate()}
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            {ingestMutation.isPending ? 'Ingesting Feeds...' : 'Sync Weather & Hazard Feeds'}
-          </Button>
+          isServerDemoSession ? (
+            <Button
+              variant="secondary"
+              disabled
+              title="External upstream feeds are disabled in public demo; use Explore Demo synthetic telemetry"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              External Feeds Disabled (Demo)
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              disabled={ingestMutation.isPending}
+              onClick={() => ingestMutation.mutate()}
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              {ingestMutation.isPending ? 'Ingesting Feeds...' : 'Sync Weather & Hazard Feeds'}
+            </Button>
+          )
         ) : null
       }
       sidebarFooter={

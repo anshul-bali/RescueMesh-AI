@@ -1876,6 +1876,183 @@ impl OracleRepository {
         })
         .await
     }
+
+    pub(crate) async fn ops_ensure_organisation(
+        &self,
+        org_id: &str,
+        slug: &str,
+        name: &str,
+        org_type: &str,
+    ) -> Result<(), AppError> {
+        let org_id = org_id.to_string();
+        let slug = slug.to_string();
+        let name = name.to_string();
+        let org_type = org_type.to_string();
+        self.run_blocking(move |conn| {
+            conn.execute(
+                "MERGE INTO ORGANISATIONS dst
+                 USING (SELECT :1 AS id, :2 AS slug, :3 AS name, :4 AS org_type FROM DUAL) src
+                 ON (dst.id = src.id)
+                 WHEN NOT MATCHED THEN
+                    INSERT (id, slug, name, org_type) VALUES (src.id, src.slug, src.name, src.org_type)",
+                &[&org_id, &slug, &name, &org_type],
+            )
+            .map_err(map_oracle_error)?;
+            conn.commit().map_err(map_oracle_error)?;
+            Ok(())
+        })
+        .await
+    }
+
+    pub(crate) async fn ops_purge_organisation(&self, org_id: &str) -> Result<(), AppError> {
+        if !org_id.starts_with("demo-") {
+            return Err(AppError::Forbidden(
+                "Purging non-demo organisations is strictly prohibited".to_string(),
+            ));
+        }
+        let org_id = org_id.to_string();
+        self.run_blocking(move |conn| {
+            let _ = conn.execute("DELETE FROM SESSIONS WHERE organisation_id = :1", &[&org_id]);
+            let _ = conn.execute(
+                "DELETE FROM USERS WHERE id IN (SELECT user_id FROM ORGANISATION_MEMBERS WHERE organisation_id = :1)",
+                &[&org_id],
+            );
+            conn.execute("DELETE FROM ORGANISATIONS WHERE id = :1", &[&org_id])
+                .map_err(map_oracle_error)?;
+            conn.commit().map_err(map_oracle_error)?;
+            Ok(())
+        })
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn ops_insert_weather_observation(
+        &self,
+        org_id: &str,
+        station_code: &str,
+        sector: &str,
+        rainfall_mm_hr: f64,
+        temperature_c: f64,
+        wind_kmh: f64,
+        wind_direction: &str,
+    ) -> Result<WeatherObservationRecord, AppError> {
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+        let org_id = org_id.to_string();
+        let station_code = station_code.to_string();
+        let sector = sector.to_string();
+        let wind_direction = wind_direction.to_string();
+        let rec = WeatherObservationRecord {
+            id: id.clone(),
+            organisation_id: org_id.clone(),
+            station_code: station_code.clone(),
+            sector: sector.clone(),
+            rainfall_mm_hr,
+            temperature_c,
+            wind_kmh,
+            wind_direction: wind_direction.clone(),
+            observed_at: now,
+        };
+        self.run_blocking(move |conn| {
+            conn.execute(
+                "INSERT INTO WEATHER_OBSERVATIONS
+                    (id, organisation_id, station_code, sector, rainfall_mm_hr, temperature_c, wind_kmh, wind_direction, observed_at)
+                 VALUES (:1, :2, :3, :4, :5, :6, :7, :8, SYSTIMESTAMP)",
+                &[
+                    &id,
+                    &org_id,
+                    &station_code,
+                    &sector,
+                    &rainfall_mm_hr,
+                    &temperature_c,
+                    &wind_kmh,
+                    &wind_direction,
+                ],
+            )
+            .map_err(map_oracle_error)?;
+            conn.commit().map_err(map_oracle_error)?;
+            Ok(())
+        })
+        .await?;
+        Ok(rec)
+    }
+
+    pub(crate) async fn ops_complete_proposed_task(
+        &self,
+        org_id: &str,
+        task_id: &str,
+        actor: &PublicUser,
+        completion_note: &str,
+    ) -> Result<ProposalRecord, AppError> {
+        let org_id = org_id.to_string();
+        let task_id = task_id.to_string();
+        let actor_id = actor.id.clone();
+        let actor_role = actor.role.as_str().to_string();
+        let note = completion_note.to_string();
+        let audit_id = Uuid::new_v4().to_string();
+
+        self.run_blocking(move |conn| {
+            let mut app_rows = conn
+                .query(
+                    "SELECT COUNT(*) FROM TASK_APPROVALS WHERE organisation_id = :1 AND task_id = :2 AND decision = 'approved'",
+                    &[&org_id, &task_id],
+                )
+                .map_err(map_oracle_error)?;
+            let approved_cnt: i64 = app_rows
+                .next()
+                .and_then(|r| r.ok())
+                .and_then(|r| r.get(0).ok())
+                .unwrap_or(0);
+            drop(app_rows);
+            if approved_cnt == 0 {
+                return Err(AppError::BadRequest(format!(
+                    "Task {task_id} must be approved before field completion"
+                )));
+            }
+
+            conn.execute(
+                "UPDATE RESPONSE_TASKS SET status = 'completed' WHERE organisation_id = :1 AND id = :2",
+                &[&org_id, &task_id],
+            )
+            .map_err(map_oracle_error)?;
+
+            let mut rows = conn
+                .query(
+                    "SELECT id, title, priority, status, description FROM RESPONSE_TASKS WHERE organisation_id = :1 AND id = :2",
+                    &[&org_id, &task_id],
+                )
+                .map_err(map_oracle_error)?;
+            let Some(Ok(row)) = rows.next() else {
+                return Err(AppError::NotFound(format!("Task {task_id} not found")));
+            };
+            let title: String = row.get(1).map_err(map_oracle_error)?;
+            let priority: String = row.get(2).map_err(map_oracle_error)?;
+            let status: String = row.get(3).map_err(map_oracle_error)?;
+            let desc: String = row.get(4).map_err(map_oracle_error)?;
+            drop(rows);
+
+            let action_text = format!("Completed field task {task_id}: {note}");
+            conn.execute(
+                "INSERT INTO AUDIT_LOGS (id, organisation_id, actor_id, actor_role, action_text, resource_type, resource_id, outcome)
+                 VALUES (:1, :2, :3, :4, :5, 'task', :6, 'success')",
+                &[&audit_id, &org_id, &actor_id, &actor_role, &action_text, &task_id],
+            )
+            .map_err(map_oracle_error)?;
+            conn.commit().map_err(map_oracle_error)?;
+
+            Ok(ProposalRecord {
+                id: task_id.clone(),
+                title,
+                agent: "Coordination Agent".to_string(),
+                confidence_pct: 91,
+                urgency: priority,
+                description: format!("{desc} — Completed: {note}"),
+                action_label: "Completed".to_string(),
+                status,
+            })
+        })
+        .await
+    }
 }
 
 fn norm_ts_iso(raw: &str) -> String {

@@ -1569,6 +1569,54 @@ impl RescueMeshRepository for OracleRepository {
         self.ops_admin_update_user(org_id, target_user_id, actor, payload)
             .await
     }
+
+    async fn ensure_organisation(
+        &self,
+        org_id: &str,
+        slug: &str,
+        name: &str,
+        org_type: &str,
+    ) -> Result<(), AppError> {
+        self.ops_ensure_organisation(org_id, slug, name, org_type)
+            .await
+    }
+
+    async fn purge_organisation(&self, org_id: &str) -> Result<(), AppError> {
+        self.ops_purge_organisation(org_id).await
+    }
+
+    async fn insert_weather_observation(
+        &self,
+        org_id: &str,
+        station_code: &str,
+        sector: &str,
+        rainfall_mm_hr: f64,
+        temperature_c: f64,
+        wind_kmh: f64,
+        wind_direction: &str,
+    ) -> Result<WeatherObservationRecord, AppError> {
+        self.ops_insert_weather_observation(
+            org_id,
+            station_code,
+            sector,
+            rainfall_mm_hr,
+            temperature_c,
+            wind_kmh,
+            wind_direction,
+        )
+        .await
+    }
+
+    async fn complete_proposed_task(
+        &self,
+        org_id: &str,
+        task_id: &str,
+        actor: &PublicUser,
+        completion_note: &str,
+    ) -> Result<ProposalRecord, AppError> {
+        self.ops_complete_proposed_task(org_id, task_id, actor, completion_note)
+            .await
+    }
 }
 
 fn read_stored_user(row: &oracle::Row) -> Result<StoredUser, AppError> {

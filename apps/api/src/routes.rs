@@ -1,4 +1,4 @@
-use crate::{error::HttpError, openapi::ApiDoc, ops_routes, state::AppState};
+use crate::{demo_routes, error::HttpError, openapi::ApiDoc, ops_routes, state::AppState};
 use axum::{
     extract::{FromRequestParts, Path, State},
     http::{
@@ -32,6 +32,9 @@ pub struct AuthPrincipal {
     pub user: PublicUser,
     pub session_id: String,
     pub csrf_secret: String,
+    pub is_demo: bool,
+    pub visitor_id: Option<String>,
+    pub raw_token: String,
 }
 
 impl FromRequestParts<AppState> for AuthPrincipal {
@@ -48,7 +51,7 @@ impl FromRequestParts<AppState> for AuthPrincipal {
             .and_then(|v| v.to_str().ok())
             .and_then(|s| s.strip_prefix("Bearer "))
         {
-            auth_hdr.to_string()
+            auth_hdr.trim().to_string()
         } else if let Some(cookie_hdr) = parts.headers.get(COOKIE).and_then(|v| v.to_str().ok()) {
             from_cookie = true;
             extract_cookie(cookie_hdr, SESSION_COOKIE_NAME).ok_or_else(|| {
@@ -60,30 +63,62 @@ impl FromRequestParts<AppState> for AuthPrincipal {
             )));
         };
 
-        let session = state.identity.authenticate_session(&token).await?;
+        let check_csrf = |expected: &str| -> Result<(), HttpError> {
+            if from_cookie
+                && matches!(
+                    parts.method,
+                    Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+                )
+            {
+                let provided_csrf = parts
+                    .headers
+                    .get("x-csrf-token")
+                    .and_then(|v| v.to_str().ok());
+                verify_csrf(expected, provided_csrf)?;
+            }
+            Ok(())
+        };
 
-        if from_cookie
-            && matches!(
-                parts.method,
-                Method::POST | Method::PUT | Method::PATCH | Method::DELETE
-            )
-        {
-            let provided_csrf = parts
-                .headers
-                .get("x-csrf-token")
-                .and_then(|v| v.to_str().ok());
-            verify_csrf(&session.csrf_secret, provided_csrf)?;
+        if token.starts_with("rm_demo_") {
+            let demo_sess = state.demo_service.authenticate_session(&token).await?;
+            check_csrf(&demo_sess.csrf_secret)?;
+            return Ok(Self {
+                user: demo_sess.user,
+                session_id: demo_sess.session_id,
+                csrf_secret: demo_sess.csrf_secret,
+                is_demo: true,
+                visitor_id: Some(demo_sess.visitor_id),
+                raw_token: token,
+            });
         }
+
+        let session = state.identity.authenticate_session(&token).await?;
+        if session.user.role.is_demo()
+            || session
+                .user
+                .organisation_id
+                .as_deref()
+                .unwrap_or("")
+                .starts_with("demo-")
+        {
+            return Err(HttpError(AppError::Forbidden(
+                "Demonstration identities cannot hold production sessions".to_string(),
+            )));
+        }
+        check_csrf(&session.csrf_secret)?;
 
         Ok(Self {
             user: session.user,
             session_id: session.session_id,
             csrf_secret: session.csrf_secret,
+            is_demo: false,
+            visitor_id: None,
+            raw_token: token,
         })
     }
 }
 
-fn extract_cookie(header: &str, name: &str) -> Option<String> {
+pub(crate) fn extract_cookie(header: &str, name: &str) -> Option<String> {
     for part in header.split(';') {
         let trimmed = part.trim();
         if let Some((k, v)) = trimmed.split_once('=') {
@@ -162,6 +197,17 @@ pub fn router() -> Router<AppState> {
     let v1 = Router::new()
         .route("/openapi.json", get(openapi_spec))
         .route("/status", get(api_status))
+        .route("/demo/status", get(demo_routes::get_demo_status))
+        .route("/demo/session", post(demo_routes::create_demo_session))
+        .route("/demo/scenario", get(demo_routes::get_demo_scenario))
+        .route(
+            "/demo/scenario/step",
+            post(demo_routes::run_demo_scenario_step),
+        )
+        .route(
+            "/demo/scenario/reset",
+            post(demo_routes::reset_demo_scenario),
+        )
         .route("/auth/register", post(auth_register))
         .route("/auth/verify-email", post(auth_verify_email))
         .route("/auth/login", post(auth_login))
@@ -421,6 +467,31 @@ pub async fn auth_login(
     headers: HeaderMap,
     Json(payload): Json<LoginPayload>,
 ) -> Result<(HeaderMap, Json<AuthSessionResponse>), HttpError> {
+    if payload
+        .email
+        .trim()
+        .to_ascii_lowercase()
+        .ends_with("@demo.rescuemesh.ai")
+    {
+        let ip = demo_routes::client_ip_prefix(&headers);
+        let existing =
+            demo_routes::extract_raw_session_token(&headers).filter(|t| t.starts_with("rm_demo_"));
+        let demo = state
+            .demo_service
+            .login_with_demo_password(&ip, &payload.email, &payload.password, existing.as_deref())
+            .await?;
+        let cookies =
+            demo_routes::demo_cookie_headers(&state, &demo.session_token, &demo.csrf_token)?;
+        return Ok((
+            cookies,
+            Json(AuthSessionResponse {
+                session_token: demo.session_token,
+                csrf_token: demo.csrf_token,
+                user: demo.user,
+            }),
+        ));
+    }
+
     let ua = headers.get("user-agent").and_then(|v| v.to_str().ok());
     let session = state.identity.login(payload, ua, None).await?;
     let cookies = session_headers(&state, &session)?;
@@ -436,10 +507,14 @@ pub async fn auth_logout(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<(HeaderMap, Json<serde_json::Value>), HttpError> {
-    state
-        .identity
-        .logout(&auth.user.id, &auth.session_id)
-        .await?;
+    if auth.is_demo {
+        state.demo_service.revoke_session(&auth.raw_token).await;
+    } else {
+        state
+            .identity
+            .logout(&auth.user.id, &auth.session_id)
+            .await?;
+    }
     let cookies = clear_session_headers(&state)?;
     Ok((cookies, Json(serde_json::json!({ "revoked": true }))))
 }
@@ -453,6 +528,24 @@ pub async fn auth_me(auth: AuthPrincipal) -> Json<PublicUser> {
     Json(auth.user)
 }
 
+fn ensure_prod_only(auth: &AuthPrincipal) -> Result<(), HttpError> {
+    if auth.is_demo || auth.user.role.is_demo() {
+        return Err(HttpError(AppError::Forbidden(
+            "This operation is disabled for public demonstration sessions".to_string(),
+        )));
+    }
+    Ok(())
+}
+
+async fn check_demo_quota(state: &AppState, auth: &AuthPrincipal) -> Result<(), HttpError> {
+    if auth.is_demo {
+        if let Some(ref vid) = auth.visitor_id {
+            state.demo_service.increment_action_quota(vid).await?;
+        }
+    }
+    Ok(())
+}
+
 #[utoipa::path(
     get,
     path = "/api/v1/auth/sessions",
@@ -462,6 +555,9 @@ pub async fn auth_sessions(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<SessionSummary>>, HttpError> {
+    if auth.is_demo {
+        return Ok(Json(vec![]));
+    }
     let list = state
         .identity
         .list_sessions(&auth.user.id, &auth.session_id)
@@ -480,6 +576,7 @@ pub async fn auth_revoke_session(
     Path(id): Path<String>,
     auth: AuthPrincipal,
 ) -> Result<Json<serde_json::Value>, HttpError> {
+    ensure_prod_only(&auth)?;
     let revoked = state.identity.revoke_session(&auth.user.id, &id).await?;
     Ok(Json(serde_json::json!({ "revoked": revoked })))
 }
@@ -493,6 +590,7 @@ pub async fn auth_revoke_all_sessions(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<(HeaderMap, Json<serde_json::Value>), HttpError> {
+    ensure_prod_only(&auth)?;
     let count = state.identity.revoke_all_sessions(&auth.user.id).await?;
     let cookies = clear_session_headers(&state)?;
     Ok((cookies, Json(serde_json::json!({ "revoked_count": count }))))
@@ -546,6 +644,7 @@ pub async fn auth_email_change_request(
     auth: AuthPrincipal,
     Json(payload): Json<EmailChangeRequestPayload>,
 ) -> Result<Json<serde_json::Value>, HttpError> {
+    ensure_prod_only(&auth)?;
     let dev_tok = state
         .identity
         .request_email_change(&auth.user.id, &payload.new_email)
@@ -581,6 +680,7 @@ pub async fn auth_mfa_enroll(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<MfaEnrollResponse>, HttpError> {
+    ensure_prod_only(&auth)?;
     let res = state.identity.enroll_mfa(&auth.user).await?;
     Ok(Json(res))
 }
@@ -596,6 +696,7 @@ pub async fn auth_mfa_verify(
     auth: AuthPrincipal,
     Json(payload): Json<MfaVerifyPayload>,
 ) -> Result<Json<MfaActivateResponse>, HttpError> {
+    ensure_prod_only(&auth)?;
     let res = state
         .identity
         .verify_and_enable_mfa(&auth.user, &payload.code)
@@ -612,6 +713,7 @@ pub async fn auth_mfa_disable(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<serde_json::Value>, HttpError> {
+    ensure_prod_only(&auth)?;
     state.identity.disable_mfa(&auth.user).await?;
     Ok(Json(serde_json::json!({ "mfa_enabled": false })))
 }
@@ -625,6 +727,7 @@ pub async fn auth_passkey_register_start(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<serde_json::Value>, HttpError> {
+    ensure_prod_only(&auth)?;
     let challenge = state
         .identity
         .start_passkey_registration(&auth.user)
@@ -643,6 +746,7 @@ pub async fn auth_passkey_register_finish(
     auth: AuthPrincipal,
     Json(payload): Json<PasskeyRegisterFinishPayload>,
 ) -> Result<Json<serde_json::Value>, HttpError> {
+    ensure_prod_only(&auth)?;
     let id = state
         .identity
         .finish_passkey_registration(&auth.user, payload)
@@ -679,7 +783,8 @@ pub async fn identity_get_profile(
     State(state): State<AppState>,
     auth: AuthPrincipal,
 ) -> Result<Json<UserProfileResponse>, HttpError> {
-    let profile = state.identity.get_profile(&auth.user).await?;
+    let id_svc = state.identity_for(auth.is_demo, &auth.user)?;
+    let profile = id_svc.get_profile(&auth.user).await?;
     Ok(Json(profile))
 }
 
@@ -694,7 +799,9 @@ pub async fn identity_update_profile(
     auth: AuthPrincipal,
     Json(payload): Json<ProfileUpdatePayload>,
 ) -> Result<Json<UserProfileResponse>, HttpError> {
-    let profile = state.identity.update_profile(&auth.user, payload).await?;
+    check_demo_quota(&state, &auth).await?;
+    let id_svc = state.identity_for(auth.is_demo, &auth.user)?;
+    let profile = id_svc.update_profile(&auth.user, payload).await?;
     Ok(Json(profile))
 }
 
@@ -709,7 +816,8 @@ pub async fn list_org_members(
     Path(org_id): Path<String>,
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<OrganisationMemberView>>, HttpError> {
-    let members = state.identity.list_org_members(&auth.user, &org_id).await?;
+    let id_svc = state.identity_for(auth.is_demo, &auth.user)?;
+    let members = id_svc.list_org_members(&auth.user, &org_id).await?;
     Ok(Json(members))
 }
 
@@ -726,6 +834,7 @@ pub async fn add_org_member(
     auth: AuthPrincipal,
     Json(payload): Json<AddOrgMemberPayload>,
 ) -> Result<Json<serde_json::Value>, HttpError> {
+    ensure_prod_only(&auth)?;
     state
         .identity
         .add_org_member(&auth.user, &org_id, payload)
@@ -743,12 +852,13 @@ pub async fn list_incidents(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<IncidentRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = auth
         .user
         .organisation_id
         .as_deref()
         .unwrap_or(DEFAULT_ORG_ID);
-    let records = state.repo.list_incidents(org_id).await?;
+    let records = repo.list_incidents(org_id).await?;
     Ok(Json(records))
 }
 
@@ -762,14 +872,19 @@ pub async fn resident_warnings(
     auth: AuthPrincipal,
 ) -> Result<Json<ResidentWarningsPayload>, HttpError> {
     require_permission(&auth.user.role, Permission::WarningsRead)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = auth
         .user
         .organisation_id
         .as_deref()
         .unwrap_or(DEFAULT_ORG_ID);
-    let shelters = state.repo.list_shelters(org_id).await?;
+    let shelters = repo.list_shelters(org_id).await?;
     Ok(Json(ResidentWarningsPayload {
-        advisory: "Verified Flash Flood Advisory — Sector 7 Lowlands",
+        advisory: if auth.is_demo {
+            "Synthetic Demonstration Flood Advisory — Sector 7 Lowlands"
+        } else {
+            "Verified Flash Flood Advisory — Sector 7 Lowlands"
+        },
         shelters,
     }))
 }
@@ -801,12 +916,13 @@ pub async fn submit_assistance(
         "household_notes": payload.household_notes,
     })
     .to_string();
-    let encrypted = state
-        .identity
+    check_demo_quota(&state, &auth).await?;
+    let id_svc = state.identity_for(auth.is_demo, &auth.user)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
+    let encrypted = id_svc
         .encrypt_for_assistance(org_id, &auth.user.id, &plain_json)
         .await?;
-    let res = state
-        .repo
+    let res = repo
         .create_assistance_request(&auth.user, org_id, payload.assistance_type, encrypted)
         .await?;
     Ok(Json(res))
@@ -822,12 +938,13 @@ pub async fn list_proposals(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<ProposalRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::IncidentsRead)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = auth
         .user
         .organisation_id
         .as_deref()
         .unwrap_or(DEFAULT_ORG_ID);
-    let proposals = state.repo.list_proposals(org_id).await?;
+    let proposals = repo.list_proposals(org_id).await?;
     Ok(Json(proposals))
 }
 
@@ -843,13 +960,14 @@ pub async fn approve_proposal(
     auth: AuthPrincipal,
 ) -> Result<Json<ProposalRecord>, HttpError> {
     require_permission(&auth.user.role, Permission::ProposalsDecide)?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = auth
         .user
         .organisation_id
         .as_deref()
         .unwrap_or(DEFAULT_ORG_ID);
-    let updated = state
-        .repo
+    let updated = repo
         .decide_proposal(org_id, id, &auth.user, "approved")
         .await?;
     Ok(Json(updated))
@@ -867,13 +985,14 @@ pub async fn reject_proposal(
     auth: AuthPrincipal,
 ) -> Result<Json<ProposalRecord>, HttpError> {
     require_permission(&auth.user.role, Permission::ProposalsDecide)?;
+    check_demo_quota(&state, &auth).await?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = auth
         .user
         .organisation_id
         .as_deref()
         .unwrap_or(DEFAULT_ORG_ID);
-    let updated = state
-        .repo
+    let updated = repo
         .decide_proposal(org_id, id, &auth.user, "rejected")
         .await?;
     Ok(Json(updated))
@@ -889,11 +1008,12 @@ pub async fn list_audit_logs(
     auth: AuthPrincipal,
 ) -> Result<Json<Vec<AuditLogRecord>>, HttpError> {
     require_permission(&auth.user.role, Permission::AuditRead)?;
+    let repo = state.repo_for(auth.is_demo, &auth.user)?;
     let org_id = auth
         .user
         .organisation_id
         .as_deref()
         .unwrap_or(DEFAULT_ORG_ID);
-    let logs = state.repo.list_audit_logs(org_id).await?;
+    let logs = repo.list_audit_logs(org_id).await?;
     Ok(Json(logs))
 }

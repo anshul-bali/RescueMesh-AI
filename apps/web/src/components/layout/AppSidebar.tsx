@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Cpu, Home, LayoutDashboard, LogOut, Map, Radar, Settings2 } from 'lucide-react';
+import { Activity, Cpu, FlaskConical, Home, LayoutDashboard, LogOut, Map, Radar, Settings2 } from 'lucide-react';
 import { isAdminRole, isCoordinatorRole, useAuth } from '../../lib/auth';
 import type { UserRole } from '../../lib/api';
 
@@ -47,6 +47,12 @@ const WORKSPACE_LINKS: NavItem[] = [
     label: 'System Status',
     icon: <Activity className="w-4 h-4" aria-hidden="true" />,
     visibleFor: () => true,
+  },
+  {
+    to: '/demo',
+    label: 'Explore Demo',
+    icon: <FlaskConical className="w-4 h-4" aria-hidden="true" />,
+    visibleFor: (r) => Boolean(r?.startsWith('demo_')),
   },
 ];
 

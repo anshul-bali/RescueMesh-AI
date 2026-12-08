@@ -5,6 +5,7 @@ import { AuthProvider } from './lib/auth';
 import { RealtimeProvider } from './lib/realtime';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { PublicHomepage } from './pages/PublicHomepage';
+import { ExploreDemoPage } from './pages/ExploreDemoPage';
 import { AuthPage } from './pages/AuthPage';
 import { ResidentDashboardPage } from './pages/ResidentDashboardPage';
 import { CoordinatorCommandCentrePage } from './pages/CoordinatorCommandCentrePage';
@@ -50,6 +51,7 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<PublicHomepage />} />
+                <Route path="/demo" element={<ExploreDemoPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/status" element={<SystemStatusApiDocsPage />} />
                 <Route

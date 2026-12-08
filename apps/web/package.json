@@ -9,6 +9,7 @@
     "lint": "tsc -b --noEmit",
     "test": "vitest run",
     "test:e2e": "node tests/e2e.mjs",
+    "test:demo-e2e": "node tests/demo-e2e.mjs",
     "preview": "vite preview",
     "deploy:cf": "npm run build && wrangler deploy"
   },

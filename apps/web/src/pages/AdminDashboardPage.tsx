@@ -10,7 +10,7 @@ import { useAuth } from '../lib/auth';
 import { DEMO_AUDIT_LOGS } from '../data/syntheticDemo';
 
 export function AdminDashboardPage() {
-  const { user, isDemoMode, activeRole } = useAuth();
+  const { user, isDemoMode, isServerDemoSession, activeRole } = useAuth();
   const queryClient = useQueryClient();
   const orgId = user?.organisation_id || 'org-lower-basin';
 
@@ -102,14 +102,25 @@ export function AdminDashboardPage() {
       subtitle="Users, Organisations, RBAC, Data Sources, AI Providers & Security Monitoring"
       headerControls={
         !isDemoMode ? (
-          <Button
-            variant="secondary"
-            disabled={ingestMutation.isPending}
-            onClick={() => ingestMutation.mutate()}
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            {ingestMutation.isPending ? 'Refreshing...' : 'Refresh Sources'}
-          </Button>
+          isServerDemoSession ? (
+            <Button
+              variant="secondary"
+              disabled
+              title="External upstream ingestion is disabled in public demo sandboxes"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              External Sources Disabled (Demo)
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              disabled={ingestMutation.isPending}
+              onClick={() => ingestMutation.mutate()}
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              {ingestMutation.isPending ? 'Refreshing...' : 'Refresh Sources'}
+            </Button>
+          )
         ) : null
       }
       sidebarFooter={

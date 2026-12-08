@@ -1,10 +1,12 @@
-use crate::{ops_routes, routes};
+use crate::{demo_routes, ops_routes, routes};
 use rescuemesh_domain::{
     AdminUpdateUserPayload, AgentEventRecord, AgentRunSummary, AiProviderLogRecord,
     ApiErrorResponse, AssistanceRequestPayload, AssistanceRequestSummary, AssistanceResponse,
     AuditLogRecord, AuthEventRecord, CreateAlertPayload, CreateDisasterEventPayload,
     CreateResourcePayload, CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload,
-    DatabaseHealth, DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord,
+    DatabaseHealth, DemoEnvironmentStatus, DemoRoleIdentity, DemoScenarioState,
+    DemoScenarioStepRequest, DemoScenarioStepView, DemoSessionRequest, DemoSessionResponse,
+    DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord,
     EvidenceAgentOutput, EvidenceQualityState, EvidenceVerificationStatus, IncidentRecord,
     IngestionProviderStatus, IotSensorIngestPayload, LivenessResponse, NormalizedEvidenceRecord,
     NotificationRecord, OrganisationMemberView, PreparednessChecklistItem, PreparednessPlanRecord,
@@ -92,12 +94,24 @@ use utoipa::OpenApi;
         ops_routes::events_stream,
         ops_routes::list_my_assistance,
         ops_routes::list_auth_events,
-        ops_routes::admin_update_user
+        ops_routes::admin_update_user,
+        demo_routes::get_demo_status,
+        demo_routes::create_demo_session,
+        demo_routes::get_demo_scenario,
+        demo_routes::run_demo_scenario_step,
+        demo_routes::reset_demo_scenario
     ),
     components(schemas(
         ApiErrorResponse,
         AdminUpdateUserPayload,
         AuthEventRecord,
+        DemoEnvironmentStatus,
+        DemoRoleIdentity,
+        DemoSessionRequest,
+        DemoSessionResponse,
+        DemoScenarioStepView,
+        DemoScenarioState,
+        DemoScenarioStepRequest,
         LivenessResponse,
         ReadinessResponse,
         DatabaseHealth,
