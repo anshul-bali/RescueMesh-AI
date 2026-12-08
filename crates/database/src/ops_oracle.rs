@@ -993,7 +993,11 @@ impl OracleRepository {
         let org_id = org_id.to_string();
         let p = payload.clone();
         let status = p.status.unwrap_or_else(|| "active".to_string());
-        let is_syn = i32::from(p.is_synthetic.unwrap_or(false));
+        let is_syn = if org_id.starts_with("demo-") {
+            1
+        } else {
+            i32::from(p.is_synthetic.unwrap_or(false))
+        };
         let now = Utc::now().to_rfc3339();
         let id_c = id.clone();
 

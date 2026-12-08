@@ -293,6 +293,7 @@ impl RescueMeshRepository for OracleRepository {
         let role_str = role.as_str().to_string();
         let ver_exp = fmt_ts(params.verification_expires_at);
 
+        let is_demo_ret = org_id.starts_with("demo-");
         self.run_blocking(move |conn| {
             let is_demo_org = params.organisation_id.starts_with("demo-");
             let dup_exists = if is_demo_org {
@@ -317,12 +318,14 @@ impl RescueMeshRepository for OracleRepository {
                 ));
             }
 
+            let email_verified_i = i32::from(is_demo_org);
             conn.execute(
                 "INSERT INTO USERS (id, email, email_verified, password_hash, full_name, primary_role, encrypted_profile_pii, encrypted_medical_info, encrypted_location_pii, encryption_key_version)
-                 VALUES (:1, :2, 0, :3, :4, :5, :6, :7, :8, :9)",
+                 VALUES (:1, :2, :3, :4, :5, :6, :7, :8, :9, :10)",
                 &[
                     &params.id,
                     &params.email,
+                    &email_verified_i,
                     &params.password_hash,
                     &params.full_name,
                     &role_str,
@@ -340,12 +343,14 @@ impl RescueMeshRepository for OracleRepository {
             )
             .map_err(map_oracle_error)?;
 
-            conn.execute(
-                "INSERT INTO AUTH_TOKENS (id, user_id, purpose, token_hash, target_value, expires_at)
-                 VALUES (:1, :2, 'email_verify', :3, :4, TO_TIMESTAMP_TZ(:5, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'))",
-                &[&token_id, &params.id, &params.verification_token_hash, &params.email, &ver_exp],
-            )
-            .map_err(map_oracle_error)?;
+            if !is_demo_org {
+                conn.execute(
+                    "INSERT INTO AUTH_TOKENS (id, user_id, purpose, token_hash, target_value, expires_at)
+                     VALUES (:1, :2, 'email_verify', :3, :4, TO_TIMESTAMP_TZ(:5, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'))",
+                    &[&token_id, &params.id, &params.verification_token_hash, &params.email, &ver_exp],
+                )
+                .map_err(map_oracle_error)?;
+            }
 
             let audit_action = "Registered user account";
             conn.execute(
@@ -365,7 +370,7 @@ impl RescueMeshRepository for OracleRepository {
             email,
             full_name,
             role,
-            email_verified: false,
+            email_verified: is_demo_ret,
             mfa_enabled: false,
             organisation_id: Some(org_id),
         })
