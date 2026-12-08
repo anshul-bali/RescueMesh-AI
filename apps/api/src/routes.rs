@@ -209,11 +209,19 @@ pub fn router() -> Router<AppState> {
         )
         .route("/incidents", get(list_incidents))
         .route("/residents/warnings", get(resident_warnings))
-        .route("/residents/assistance", post(submit_assistance))
+        .route(
+            "/residents/assistance",
+            get(ops_routes::list_my_assistance).post(submit_assistance),
+        )
         .route("/agents/proposals", get(list_proposals))
         .route("/agents/proposals/{id}/approve", post(approve_proposal))
         .route("/agents/proposals/{id}/reject", post(reject_proposal))
         .route("/admin/audit-logs", get(list_audit_logs))
+        .route("/admin/auth-events", get(ops_routes::list_auth_events))
+        .route(
+            "/admin/users/{user_id}",
+            patch(ops_routes::admin_update_user),
+        )
         .route(
             "/disaster-events",
             get(ops_routes::list_disaster_events).post(ops_routes::create_disaster_event),

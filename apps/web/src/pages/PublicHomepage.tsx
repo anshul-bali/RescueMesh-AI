@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -15,6 +15,7 @@ import {
   Radio,
   ShieldAlert,
 } from 'lucide-react';
+import { useAuth, type DemoRole } from '../lib/auth';
 import { PublicHeader } from '../components/layout/PublicHeader';
 import { PublicFooter } from '../components/layout/PublicFooter';
 import { Card } from '../components/ui/Card';
@@ -23,6 +24,13 @@ import { ResilientImage } from '../components/ui/ResilientImage';
 import { STITCH_MAP_PREVIEW_URL } from '../data/syntheticDemo';
 
 export function PublicHomepage() {
+  const { enterDemo } = useAuth();
+  const navigate = useNavigate();
+
+  const openDemo = (role: DemoRole, path: string) => {
+    enterDemo(role);
+    navigate(path);
+  };
   return (
     <div className="min-h-screen flex flex-col">
       <PublicHeader />
@@ -236,9 +244,10 @@ export function PublicHomepage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
-            <Link
-              to="/coordinator"
-              className="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change"
+            <button
+              type="button"
+              onClick={() => openDemo('demo_coordinator', '/coordinator')}
+              className="h-full text-left bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change"
             >
               <div>
                 <div className="flex items-center justify-between mb-gutter-sm">
@@ -258,11 +267,12 @@ export function PublicHomepage() {
                 </p>
               </div>
               <span className="text-label-lg text-light-primary dark:text-dark-primary">Launch Command Centre</span>
-            </Link>
+            </button>
 
-            <Link
-              to="/ai-operations"
-              className="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change"
+            <button
+              type="button"
+              onClick={() => openDemo('demo_coordinator', '/ai-operations')}
+              className="h-full text-left bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change"
             >
               <div>
                 <div className="flex items-center justify-between mb-gutter-sm">
@@ -282,11 +292,12 @@ export function PublicHomepage() {
                 </p>
               </div>
               <span className="text-label-lg text-light-primary dark:text-dark-primary">Inspect Agent Pipeline</span>
-            </Link>
+            </button>
 
-            <Link
-              to="/map"
-              className="h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change"
+            <button
+              type="button"
+              onClick={() => openDemo('demo_coordinator', '/map')}
+              className="h-full text-left bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md hover:border-teal transition-colors duration-state-change"
             >
               <div>
                 <div className="flex items-center justify-between mb-gutter-sm">
@@ -306,7 +317,7 @@ export function PublicHomepage() {
                 </p>
               </div>
               <span className="text-label-lg text-light-primary dark:text-dark-primary">Open Geospatial Map</span>
-            </Link>
+            </button>
           </div>
         </section>
 

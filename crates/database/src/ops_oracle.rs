@@ -1,14 +1,15 @@
 use crate::oracle_repo::{fmt_ts, map_oracle_error, OracleRepository};
 use chrono::{DateTime, Duration, Utc};
 use rescuemesh_domain::{
-    AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord, AppError,
-    AssistanceRequestSummary, CreateAlertPayload, CreateDisasterEventPayload,
-    CreateResourcePayload, CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload,
-    DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord, EvidenceQualityState,
-    EvidenceVerificationStatus, IngestionProviderStatus, IotSensorIngestPayload,
-    NormalizedEvidenceRecord, NotificationRecord, OutboxEventRecord, PreparednessChecklistItem,
-    PreparednessPlanRecord, ProposalRecord, ResponseTeamRecord, RiskZoneRecord,
-    SensorReadingRecord, ShelterRecord, UpdateShelterPayload, UpsertPreparednessPlanPayload,
+    AdminUpdateUserPayload, AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord,
+    AppError, AssistanceRequestSummary, AuthEventRecord, CreateAlertPayload,
+    CreateDisasterEventPayload, CreateResourcePayload, CreateResponseTeamPayload,
+    CreateRiskZonePayload, CreateShelterPayload, DisasterEventDetail, EmergencyAlertRecord,
+    EmergencyResourceRecord, EvidenceQualityState, EvidenceVerificationStatus,
+    IngestionProviderStatus, IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord,
+    OrganisationMemberView, OutboxEventRecord, PreparednessChecklistItem, PreparednessPlanRecord,
+    ProposalRecord, PublicUser, ResponseTeamRecord, RiskZoneRecord, SensorReadingRecord,
+    ShelterRecord, UpdateShelterPayload, UpsertPreparednessPlanPayload, UserRole,
     VerificationOutcome, VerificationRecordView, WeatherObservationRecord,
 };
 use uuid::Uuid;
@@ -66,6 +67,21 @@ impl OracleRepository {
                 let payload_str = rec.normalized_payload_json.to_string();
                 let quality = rec.quality_state.as_str().to_string();
                 let verif = rec.verification_status.as_str().to_string();
+                let scope_safe = if rec.geographic_scope.trim().is_empty() {
+                    "Unspecified".to_string()
+                } else {
+                    rec.geographic_scope.clone()
+                };
+                let unit_safe = if rec.measurement_units.trim().is_empty() {
+                    "none".to_string()
+                } else {
+                    rec.measurement_units.clone()
+                };
+                let summary_safe = if rec.summary.trim().is_empty() {
+                    "Observation recorded".to_string()
+                } else {
+                    rec.summary.clone()
+                };
 
                 conn.execute(
                     "INSERT INTO EVIDENCE_RECORDS (
@@ -82,12 +98,12 @@ impl OracleRepository {
                         &rec.organisation_id,
                         evt_id,
                         &rec.source_id,
-                        &rec.summary,
+                        &summary_safe,
                         &rec.confidence_pct,
                         &norm_ts_iso(&rec.observed_at),
                         &rec.source_url,
-                        &rec.geographic_scope,
-                        &rec.measurement_units,
+                        &scope_safe,
+                        &unit_safe,
                         &quality,
                         &verif,
                         &rec.content_checksum,
@@ -1728,6 +1744,137 @@ impl OracleRepository {
             delivery_status: "queued".to_string(),
             created_at: now,
         })
+    }
+
+    pub(crate) async fn ops_list_user_assistance_requests(
+        &self,
+        org_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<AssistanceRequestSummary>, AppError> {
+        let org_id = org_id.to_string();
+        let uid = user_id.to_string();
+        self.run_blocking(move |conn| {
+            let mut rows = conn
+                .query(
+                    "SELECT id, organisation_id, user_id, assistance_type, status, assigned_unit,
+                            TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),
+                            TO_CHAR(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                     FROM ASSISTANCE_REQUESTS WHERE organisation_id = :1 AND user_id = :2
+                     ORDER BY created_at DESC",
+                    &[&org_id, &uid],
+                )
+                .map_err(map_oracle_error)?;
+            let mut out = Vec::new();
+            for r in &mut rows {
+                let row = r.map_err(map_oracle_error)?;
+                out.push(AssistanceRequestSummary {
+                    id: row.get(0).map_err(map_oracle_error)?,
+                    organisation_id: row.get(1).map_err(map_oracle_error)?,
+                    user_id: row.get(2).map_err(map_oracle_error)?,
+                    assistance_type: row.get(3).map_err(map_oracle_error)?,
+                    status: row.get(4).map_err(map_oracle_error)?,
+                    assigned_unit: row.get(5).map_err(map_oracle_error)?,
+                    created_at: row.get(6).map_err(map_oracle_error)?,
+                    updated_at: row.get(7).map_err(map_oracle_error)?,
+                });
+            }
+            Ok(out)
+        })
+        .await
+    }
+
+    pub(crate) async fn ops_list_auth_events(
+        &self,
+        org_id: &str,
+    ) -> Result<Vec<AuthEventRecord>, AppError> {
+        let org_id = org_id.to_string();
+        self.run_blocking(move |conn| {
+            let mut rows = conn
+                .query(
+                    "SELECT id, user_id, event_type, outcome, ip_prefix, detail,
+                            TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                     FROM AUTH_EVENTS WHERE organisation_id = :1
+                     ORDER BY created_at DESC FETCH FIRST 50 ROWS ONLY",
+                    &[&org_id],
+                )
+                .map_err(map_oracle_error)?;
+            let mut out = Vec::new();
+            for r in &mut rows {
+                let row = r.map_err(map_oracle_error)?;
+                out.push(AuthEventRecord {
+                    id: row.get(0).map_err(map_oracle_error)?,
+                    user_id: row.get(1).map_err(map_oracle_error)?,
+                    event_type: row.get(2).map_err(map_oracle_error)?,
+                    outcome: row.get(3).map_err(map_oracle_error)?,
+                    ip_prefix: row.get(4).map_err(map_oracle_error)?,
+                    detail: row.get(5).map_err(map_oracle_error)?,
+                    created_at: row.get(6).map_err(map_oracle_error)?,
+                });
+            }
+            Ok(out)
+        })
+        .await
+    }
+
+    pub(crate) async fn ops_admin_update_user(
+        &self,
+        org_id: &str,
+        target_user_id: &str,
+        actor: &PublicUser,
+        payload: &AdminUpdateUserPayload,
+    ) -> Result<OrganisationMemberView, AppError> {
+        let org_id = org_id.to_string();
+        let tid = target_user_id.to_string();
+        let actor_id = actor.id.clone();
+        let actor_role = actor.role.as_str().to_string();
+        let role_str = payload.role.as_ref().map(|r| r.as_str().to_string());
+        let active_int = payload.is_active.map(i32::from);
+        let audit_id = Uuid::new_v4().to_string();
+        let action_text = format!("Admin updated user {tid}");
+
+        self.run_blocking(move |conn| {
+            let mut check = conn
+                .query(
+                    "SELECT u.id, u.email, u.full_name, om.org_role
+                     FROM ORGANISATION_MEMBERS om JOIN USERS u ON u.id = om.user_id
+                     WHERE om.organisation_id = :1 AND u.id = :2",
+                    &[&org_id, &tid],
+                )
+                .map_err(map_oracle_error)?;
+            let Some(Ok(row)) = check.next() else {
+                return Err(AppError::NotFound(format!("User {tid} not in organisation")));
+            };
+            let email: String = row.get(1).map_err(map_oracle_error)?;
+            let full_name: String = row.get(2).map_err(map_oracle_error)?;
+            let current_role: String = row.get(3).map_err(map_oracle_error)?;
+            drop(check);
+
+            let final_role = role_str.clone().unwrap_or(current_role);
+            conn.execute(
+                "UPDATE USERS SET primary_role = :1, is_active = NVL(:2, is_active), updated_at = SYSTIMESTAMP WHERE id = :3",
+                &[&final_role, &active_int, &tid],
+            )
+            .map_err(map_oracle_error)?;
+            conn.execute(
+                "UPDATE ORGANISATION_MEMBERS SET org_role = :1 WHERE organisation_id = :2 AND user_id = :3",
+                &[&final_role, &org_id, &tid],
+            )
+            .map_err(map_oracle_error)?;
+            conn.execute(
+                "INSERT INTO AUDIT_LOGS (id, organisation_id, actor_id, actor_role, action_text, resource_type, resource_id, outcome)
+                 VALUES (:1, :2, :3, :4, :5, 'user', :6, 'success')",
+                &[&audit_id, &org_id, &actor_id, &actor_role, &action_text, &tid],
+            )
+            .map_err(map_oracle_error)?;
+            conn.commit().map_err(map_oracle_error)?;
+            Ok(OrganisationMemberView {
+                user_id: tid.clone(),
+                email,
+                full_name,
+                org_role: UserRole::from_db(&final_role).unwrap_or(UserRole::Resident),
+            })
+        })
+        .await
     }
 }
 

@@ -1,18 +1,37 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiClient, setCsrfToken, type AuthUser, type RegisterResponse, type UserRole } from './api';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  apiClient,
+  setCsrfToken,
+  type AuthUser,
+  type RegisterResponse,
+  type UserRole,
+} from './api';
 
 export type DemoRole = 'demo_resident' | 'demo_coordinator' | 'demo_administrator';
 
 interface AuthContextValue {
   user: AuthUser | null;
+  isHydrating: boolean;
+  isDemoMode: boolean;
   demoRole: DemoRole;
+  activeRole: UserRole | null;
+  enterDemo: (role: DemoRole) => void;
+  exitDemo: () => void;
   setDemoRole: (role: DemoRole) => void;
-  login: (email: string, password: string, totpCode?: string) => Promise<AuthUser>;
+  login: (
+    email: string,
+    password: string,
+    totpCode?: string,
+    recoveryCode?: string,
+  ) => Promise<AuthUser>;
   register: (email: string, password: string, fullName: string) => Promise<RegisterResponse>;
+  refreshUser: () => Promise<AuthUser | null>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const DEMO_MODE_KEY = 'rescuemesh-demo-mode';
 const DEMO_ROLE_KEY = 'rescuemesh-demo-role';
 
 export function routeForRole(role: UserRole): string {
@@ -28,36 +47,96 @@ export function routeForRole(role: UserRole): string {
   }
 }
 
+export function isCoordinatorRole(role: UserRole | null | undefined): boolean {
+  return (
+    role === 'coordinator' ||
+    role === 'demo_coordinator' ||
+    role === 'administrator' ||
+    role === 'demo_administrator'
+  );
+}
+
+export function isAdminRole(role: UserRole | null | undefined): boolean {
+  return role === 'administrator' || role === 'demo_administrator';
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [isHydrating, setIsHydrating] = useState(true);
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.sessionStorage.getItem(DEMO_MODE_KEY) === 'true';
+  });
   const [demoRole, setDemoRoleState] = useState<DemoRole>(() => {
     if (typeof window === 'undefined') return 'demo_coordinator';
-    const saved = window.localStorage.getItem(DEMO_ROLE_KEY);
-    return saved === 'demo_resident' || saved === 'demo_coordinator' || saved === 'demo_administrator'
+    const saved = window.sessionStorage.getItem(DEMO_ROLE_KEY);
+    return saved === 'demo_resident' ||
+      saved === 'demo_coordinator' ||
+      saved === 'demo_administrator'
       ? saved
       : 'demo_coordinator';
   });
 
-  useEffect(() => {
-    apiClient
-      .getMe()
-      .then((me) => setUser(me))
-      .catch(() => {
-        // Unauthenticated session is expected on initial public visit
-      });
+  const refreshUser = useCallback(async () => {
+    try {
+      const me = await apiClient.getMe();
+      setUser(me);
+      setIsDemoMode(false);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem(DEMO_MODE_KEY);
+      }
+      return me;
+    } catch {
+      setUser(null);
+      return null;
+    } finally {
+      setIsHydrating(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshUser();
+  }, [refreshUser]);
 
   const setDemoRole = (role: DemoRole) => {
     setDemoRoleState(role);
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(DEMO_ROLE_KEY, role);
+      window.sessionStorage.setItem(DEMO_ROLE_KEY, role);
     }
   };
 
-  const login = async (email: string, password: string, totpCode?: string) => {
-    const res = await apiClient.login({ email, password, totp_code: totpCode });
+  const enterDemo = (role: DemoRole) => {
+    setDemoRole(role);
+    setIsDemoMode(true);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(DEMO_MODE_KEY, 'true');
+    }
+  };
+
+  const exitDemo = () => {
+    setIsDemoMode(false);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(DEMO_MODE_KEY);
+    }
+  };
+
+  const login = async (
+    email: string,
+    password: string,
+    totpCode?: string,
+    recoveryCode?: string,
+  ) => {
+    const res = await apiClient.login({
+      email,
+      password,
+      totp_code: totpCode,
+      recovery_code: recoveryCode,
+    });
     setCsrfToken(res.csrf_token);
     setUser(res.user);
+    exitDemo();
+    queryClient.clear();
     return res.user;
   };
 
@@ -71,11 +150,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setCsrfToken(null);
       setUser(null);
+      exitDemo();
+      queryClient.clear();
     }
   };
 
+  const activeRole: UserRole | null = user ? user.role : isDemoMode ? demoRole : null;
+
   return (
-    <AuthContext.Provider value={{ user, demoRole, setDemoRole, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isHydrating,
+        isDemoMode,
+        demoRole,
+        activeRole,
+        enterDemo,
+        exitDemo,
+        setDemoRole,
+        login,
+        register,
+        refreshUser,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

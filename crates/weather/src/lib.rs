@@ -712,7 +712,15 @@ pub fn parse_gdacs_geojson(
         let country = props
             .get("country")
             .and_then(|v| v.as_str())
-            .unwrap_or(&target.sector);
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                if target.sector.trim().is_empty() {
+                    "Global / Offshore"
+                } else {
+                    target.sector.trim()
+                }
+            });
         let from_date = props
             .get("fromdate")
             .or_else(|| props.get("datemodified"))

@@ -791,3 +791,20 @@ pub struct LiveStreamEvent {
     pub payload: serde_json::Value,
     pub emitted_at: String,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct AuthEventRecord {
+    pub id: String,
+    pub user_id: Option<String>,
+    pub event_type: String,
+    pub outcome: String,
+    pub ip_prefix: Option<String>,
+    pub detail: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct AdminUpdateUserPayload {
+    pub role: Option<UserRole>,
+    pub is_active: Option<bool>,
+}

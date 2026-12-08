@@ -8,16 +8,16 @@ use crate::{
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use rescuemesh_domain::{
-    AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord, AppError,
-    AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, CreateAlertPayload,
-    CreateDisasterEventPayload, CreateResourcePayload, CreateResponseTeamPayload,
-    CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth, DisasterEventDetail,
-    EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord, IngestionProviderStatus,
-    IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord, OrganisationMemberView,
-    OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser, ResponseTeamRecord,
-    RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord, UpdateShelterPayload,
-    UpsertPreparednessPlanPayload, UserRole, VerificationOutcome, VerificationRecordView,
-    WeatherObservationRecord,
+    AdminUpdateUserPayload, AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord,
+    AppError, AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, AuthEventRecord,
+    CreateAlertPayload, CreateDisasterEventPayload, CreateResourcePayload,
+    CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth,
+    DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord,
+    IngestionProviderStatus, IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord,
+    OrganisationMemberView, OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser,
+    ResponseTeamRecord, RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord,
+    UpdateShelterPayload, UpsertPreparednessPlanPayload, UserRole, VerificationOutcome,
+    VerificationRecordView, WeatherObservationRecord,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -1401,5 +1401,81 @@ impl RescueMeshRepository for InMemoryTestRepository {
         };
         self.state.lock().await.notifications.push(rec.clone());
         Ok(rec)
+    }
+
+    async fn list_user_assistance_requests(
+        &self,
+        org_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<AssistanceRequestSummary>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .assistance
+            .iter()
+            .filter(|a| a.organisation_id == org_id && a.user_id == user_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn list_auth_events(&self, org_id: &str) -> Result<Vec<AuthEventRecord>, AppError> {
+        let st = self.state.lock().await;
+        Ok(st
+            .audit_logs
+            .iter()
+            .filter(|(o, _)| o == org_id)
+            .map(|(_, l)| AuthEventRecord {
+                id: l.id.clone(),
+                user_id: Some(l.actor_id.clone()),
+                event_type: "auth".to_string(),
+                outcome: l.outcome.clone(),
+                ip_prefix: None,
+                detail: Some(l.action_text.clone()),
+                created_at: l.created_at.clone(),
+            })
+            .collect())
+    }
+
+    async fn admin_update_user(
+        &self,
+        org_id: &str,
+        target_user_id: &str,
+        _actor: &PublicUser,
+        payload: &AdminUpdateUserPayload,
+    ) -> Result<OrganisationMemberView, AppError> {
+        let mut st = self.state.lock().await;
+        let in_org = st
+            .org_members
+            .iter()
+            .any(|(o, u, _)| o == org_id && u == target_user_id);
+        if !in_org {
+            return Err(AppError::NotFound(format!(
+                "User {target_user_id} not in organisation"
+            )));
+        }
+        if let Some(ref role) = payload.role {
+            for (o, u, r) in &mut st.org_members {
+                if o == org_id && u == target_user_id {
+                    *r = role.clone();
+                }
+            }
+            if let Some(u) = st.users.get_mut(target_user_id) {
+                u.primary_role = role.clone();
+            }
+        }
+        if let Some(active) = payload.is_active {
+            if let Some(u) = st.users.get_mut(target_user_id) {
+                u.is_active = active;
+            }
+        }
+        let u = st
+            .users
+            .get(target_user_id)
+            .ok_or_else(|| AppError::NotFound("User not found".to_string()))?;
+        Ok(OrganisationMemberView {
+            user_id: u.id.clone(),
+            email: u.email.clone(),
+            full_name: u.full_name.clone(),
+            org_role: u.primary_role.clone(),
+        })
     }
 }

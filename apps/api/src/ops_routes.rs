@@ -7,14 +7,14 @@ use axum::{
 };
 use rescuemesh_ai_gateway::ProviderHealthMetric;
 use rescuemesh_domain::{
-    AgentEventRecord, AgentRunSummary, AiProviderLogRecord, AppError, AssistanceRequestSummary,
-    CreateAlertPayload, CreateDisasterEventPayload, CreateResourcePayload,
-    CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload, DisasterEventDetail,
-    EmergencyAlertRecord, EmergencyResourceRecord, IngestionProviderStatus, IotSensorIngestPayload,
-    NormalizedEvidenceRecord, NotificationRecord, Permission, PreparednessPlanRecord,
-    ResponseTeamRecord, RiskZoneRecord, SensorReadingRecord, ShelterRecord, StartAgentRunPayload,
-    UpdateShelterPayload, UpsertPreparednessPlanPayload, VerificationAgentOutput,
-    VerificationRecordView, WeatherObservationRecord,
+    AdminUpdateUserPayload, AgentEventRecord, AgentRunSummary, AiProviderLogRecord, AppError,
+    AssistanceRequestSummary, AuthEventRecord, CreateAlertPayload, CreateDisasterEventPayload,
+    CreateResourcePayload, CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload,
+    DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord, IngestionProviderStatus,
+    IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord, OrganisationMemberView,
+    Permission, PreparednessPlanRecord, ResponseTeamRecord, RiskZoneRecord, SensorReadingRecord,
+    ShelterRecord, StartAgentRunPayload, UpdateShelterPayload, UpsertPreparednessPlanPayload,
+    VerificationAgentOutput, VerificationRecordView, WeatherObservationRecord,
 };
 use rescuemesh_identity::DEFAULT_ORG_ID;
 use rescuemesh_security::require_permission;
@@ -668,4 +668,56 @@ pub async fn events_stream(
             .interval(Duration::from_secs(15))
             .text("keep-alive"),
     ))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/residents/assistance",
+    responses((status = 200, description = "Own assistance request history", body = [AssistanceRequestSummary]))
+)]
+pub async fn list_my_assistance(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<Json<Vec<AssistanceRequestSummary>>, HttpError> {
+    require_permission(&auth.user.role, Permission::AssistanceCreate)?;
+    Ok(Json(
+        state
+            .repo
+            .list_user_assistance_requests(org_of(&auth), &auth.user.id)
+            .await?,
+    ))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/auth-events",
+    responses((status = 200, description = "Authentication & security monitoring events", body = [AuthEventRecord]))
+)]
+pub async fn list_auth_events(
+    State(state): State<AppState>,
+    auth: AuthPrincipal,
+) -> Result<Json<Vec<AuthEventRecord>>, HttpError> {
+    require_permission(&auth.user.role, Permission::AuditRead)?;
+    Ok(Json(state.repo.list_auth_events(org_of(&auth)).await?))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/users/{user_id}",
+    params(("user_id" = String, Path, description = "Target user ID")),
+    request_body = AdminUpdateUserPayload,
+    responses((status = 200, description = "Updated organisation member role/status", body = OrganisationMemberView))
+)]
+pub async fn admin_update_user(
+    State(state): State<AppState>,
+    Path(user_id): Path<String>,
+    auth: AuthPrincipal,
+    Json(payload): Json<AdminUpdateUserPayload>,
+) -> Result<Json<OrganisationMemberView>, HttpError> {
+    require_permission(&auth.user.role, Permission::OrganisationManageMembers)?;
+    let updated = state
+        .repo
+        .admin_update_user(org_of(&auth), &user_id, &auth.user, &payload)
+        .await?;
+    Ok(Json(updated))
 }

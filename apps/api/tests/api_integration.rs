@@ -526,3 +526,241 @@ async fn disaster_ops_iot_sensors_orchestration_and_sse_auth_enforced() {
     .unwrap();
     assert_eq!(verify_json["record"]["outcome"], "verified");
 }
+
+#[tokio::test]
+async fn resident_history_and_admin_rbac_and_org_isolation() {
+    let state = test_repo_state();
+    let repo = Arc::clone(&state.repo);
+    let app = build_app(state);
+
+    let pass_hash = rescuemesh_cryptography::hash_password("StrongPass#99!").unwrap();
+    let res_a_id = uuid::Uuid::new_v4().to_string();
+    let res_b_id = uuid::Uuid::new_v4().to_string();
+    let coord_id = uuid::Uuid::new_v4().to_string();
+    let admin_id = uuid::Uuid::new_v4().to_string();
+    let other_org_user_id = uuid::Uuid::new_v4().to_string();
+
+    for (id, email, name, role, org_id) in [
+        (
+            res_a_id.clone(),
+            "res-a@example.org",
+            "Resident Alpha",
+            rescuemesh_domain::UserRole::Resident,
+            "org-lower-basin",
+        ),
+        (
+            res_b_id.clone(),
+            "res-b@example.org",
+            "Resident Beta",
+            rescuemesh_domain::UserRole::Resident,
+            "org-lower-basin",
+        ),
+        (
+            coord_id.clone(),
+            "coord-a@example.org",
+            "Coord Alpha",
+            rescuemesh_domain::UserRole::Coordinator,
+            "org-lower-basin",
+        ),
+        (
+            admin_id.clone(),
+            "admin-a@example.org",
+            "Admin Alpha",
+            rescuemesh_domain::UserRole::Administrator,
+            "org-lower-basin",
+        ),
+        (
+            other_org_user_id.clone(),
+            "other-res@example.org",
+            "Other Org Resident",
+            rescuemesh_domain::UserRole::Resident,
+            "org-upper-valley",
+        ),
+    ] {
+        repo.register_user(rescuemesh_database::CreateUserParams {
+            id,
+            email: email.to_string(),
+            password_hash: pass_hash.clone(),
+            full_name: name.to_string(),
+            role,
+            organisation_id: org_id.to_string(),
+            encrypted_profile_pii: None,
+            encrypted_medical_info: None,
+            encrypted_location_pii: None,
+            encryption_key_version: "v1".to_string(),
+            verification_token_hash: rescuemesh_cryptography::sha256_hex(email.as_bytes()),
+            verification_expires_at: chrono::Utc::now() + chrono::Duration::hours(24),
+        })
+        .await
+        .unwrap();
+    }
+
+    async fn login_bearer(app: &axum::Router, email: &str) -> String {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/auth/login")
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(Body::from(format!(
+                        r#"{{"email":"{email}","password":"StrongPass#99!"}}"#
+                    )))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        format!("Bearer {}", json["session_token"].as_str().unwrap())
+    }
+
+    let res_a_bearer = login_bearer(&app, "res-a@example.org").await;
+    let res_b_bearer = login_bearer(&app, "res-b@example.org").await;
+    let coord_bearer = login_bearer(&app, "coord-a@example.org").await;
+    let admin_bearer = login_bearer(&app, "admin-a@example.org").await;
+
+    // Resident A submits assistance and fetches own history; Resident B cannot see A's request
+    let submit_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/residents/assistance")
+                .header("authorization", &res_a_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"assistance_type":"Evacuation transport","household_notes":"Two elders on 2nd floor"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(submit_resp.status(), StatusCode::OK);
+
+    let res_a_hist = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/residents/assistance")
+                .header("authorization", &res_a_bearer)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_a_hist.status(), StatusCode::OK);
+    let a_items: Vec<serde_json::Value> = serde_json::from_slice(
+        &axum::body::to_bytes(res_a_hist.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(a_items.len(), 1);
+    assert_eq!(a_items[0]["assistance_type"], "Evacuation transport");
+
+    let res_b_hist = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/residents/assistance")
+                .header("authorization", &res_b_bearer)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res_b_hist.status(), StatusCode::OK);
+    let b_items: Vec<serde_json::Value> = serde_json::from_slice(
+        &axum::body::to_bytes(res_b_hist.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(b_items.is_empty());
+
+    // Resident & Coordinator get 403 on admin endpoints
+    for bearer in [&res_a_bearer, &coord_bearer] {
+        let ev_403 = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/admin/auth-events")
+                    .header("authorization", bearer)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ev_403.status(), StatusCode::FORBIDDEN);
+
+        let patch_403 = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::PATCH)
+                    .uri(format!("/api/v1/admin/users/{res_a_id}"))
+                    .header("authorization", bearer)
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"role":"coordinator"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(patch_403.status(), StatusCode::FORBIDDEN);
+    }
+
+    // Administrator can read auth-events and update member in same org, but NOT cross-org user
+    let admin_events = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/admin/auth-events")
+                .header("authorization", &admin_bearer)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(admin_events.status(), StatusCode::OK);
+
+    let promote_ok = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/admin/users/{res_a_id}"))
+                .header("authorization", &admin_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"role":"coordinator","is_active":true}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(promote_ok.status(), StatusCode::OK);
+    let updated_member: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(promote_ok.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(updated_member["org_role"], "coordinator");
+
+    let cross_org_patch = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/admin/users/{other_org_user_id}"))
+                .header("authorization", &admin_bearer)
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"role":"coordinator"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cross_org_patch.status(), StatusCode::NOT_FOUND);
+}

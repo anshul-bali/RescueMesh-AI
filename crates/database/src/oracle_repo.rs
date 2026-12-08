@@ -6,16 +6,16 @@ use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
 use oracle::Connection;
 use rescuemesh_domain::{
-    AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord, AppError,
-    AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, CreateAlertPayload,
-    CreateDisasterEventPayload, CreateResourcePayload, CreateResponseTeamPayload,
-    CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth, DisasterEventDetail,
-    EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord, IngestionProviderStatus,
-    IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord, OrganisationMemberView,
-    OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser, ResponseTeamRecord,
-    RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord, UpdateShelterPayload,
-    UpsertPreparednessPlanPayload, UserRole, VerificationOutcome, VerificationRecordView,
-    WeatherObservationRecord,
+    AdminUpdateUserPayload, AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord,
+    AppError, AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, AuthEventRecord,
+    CreateAlertPayload, CreateDisasterEventPayload, CreateResourcePayload,
+    CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth,
+    DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord,
+    IngestionProviderStatus, IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord,
+    OrganisationMemberView, OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser,
+    ResponseTeamRecord, RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord,
+    UpdateShelterPayload, UpsertPreparednessPlanPayload, UserRole, VerificationOutcome,
+    VerificationRecordView, WeatherObservationRecord,
 };
 use std::sync::Arc;
 use tokio::sync::Semaphore;
@@ -618,23 +618,36 @@ impl RescueMeshRepository for OracleRepository {
         self.run_blocking(move |conn| {
             conn.execute(
                 "UPDATE USERS
-                 SET full_name = COALESCE(:1, full_name),
-                     encrypted_profile_pii = COALESCE(:2, encrypted_profile_pii),
-                     encrypted_medical_info = COALESCE(:3, encrypted_medical_info),
-                     encrypted_location_pii = COALESCE(:4, encrypted_location_pii),
-                     encryption_key_version = :5,
+                 SET full_name = NVL(:1, full_name),
+                     encryption_key_version = :2,
                      updated_at = SYSTIMESTAMP
-                 WHERE id = :6",
-                &[
-                    &full_name,
-                    &encrypted_profile_pii,
-                    &encrypted_medical_info,
-                    &encrypted_location_pii,
-                    &encryption_key_version,
-                    &user_id,
-                ],
+                 WHERE id = :3",
+                &[&full_name, &encryption_key_version, &user_id],
             )
             .map_err(map_oracle_error)?;
+
+            if let Some(ref blob) = encrypted_profile_pii {
+                conn.execute(
+                    "UPDATE USERS SET encrypted_profile_pii = :1, updated_at = SYSTIMESTAMP WHERE id = :2",
+                    &[blob, &user_id],
+                )
+                .map_err(map_oracle_error)?;
+            }
+            if let Some(ref blob) = encrypted_medical_info {
+                conn.execute(
+                    "UPDATE USERS SET encrypted_medical_info = :1, updated_at = SYSTIMESTAMP WHERE id = :2",
+                    &[blob, &user_id],
+                )
+                .map_err(map_oracle_error)?;
+            }
+            if let Some(ref blob) = encrypted_location_pii {
+                conn.execute(
+                    "UPDATE USERS SET encrypted_location_pii = :1, updated_at = SYSTIMESTAMP WHERE id = :2",
+                    &[blob, &user_id],
+                )
+                .map_err(map_oracle_error)?;
+            }
+
             conn.commit().map_err(map_oracle_error)?;
             Ok(())
         })
@@ -1530,6 +1543,30 @@ impl RescueMeshRepository for OracleRepository {
         summary: &str,
     ) -> Result<NotificationRecord, AppError> {
         self.ops_create_notification(org_id, user_id, channel, severity, summary)
+            .await
+    }
+
+    async fn list_user_assistance_requests(
+        &self,
+        org_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<AssistanceRequestSummary>, AppError> {
+        self.ops_list_user_assistance_requests(org_id, user_id)
+            .await
+    }
+
+    async fn list_auth_events(&self, org_id: &str) -> Result<Vec<AuthEventRecord>, AppError> {
+        self.ops_list_auth_events(org_id).await
+    }
+
+    async fn admin_update_user(
+        &self,
+        org_id: &str,
+        target_user_id: &str,
+        actor: &PublicUser,
+        payload: &AdminUpdateUserPayload,
+    ) -> Result<OrganisationMemberView, AppError> {
+        self.ops_admin_update_user(org_id, target_user_id, actor, payload)
             .await
     }
 }

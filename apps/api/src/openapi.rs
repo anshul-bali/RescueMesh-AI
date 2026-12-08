@@ -1,17 +1,17 @@
 use crate::{ops_routes, routes};
 use rescuemesh_domain::{
-    AgentEventRecord, AgentRunSummary, AiProviderLogRecord, ApiErrorResponse,
-    AssistanceRequestPayload, AssistanceRequestSummary, AssistanceResponse, AuditLogRecord,
-    CreateAlertPayload, CreateDisasterEventPayload, CreateResourcePayload,
-    CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth,
-    DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord, EvidenceAgentOutput,
-    EvidenceQualityState, EvidenceVerificationStatus, IncidentRecord, IngestionProviderStatus,
-    IotSensorIngestPayload, LivenessResponse, NormalizedEvidenceRecord, NotificationRecord,
-    OrganisationMemberView, PreparednessChecklistItem, PreparednessPlanRecord, ProposalRecord,
-    PublicUser, ReadinessResponse, ResidentSensitiveData, ResponseTeamRecord, RiskZoneRecord,
-    SensorReadingRecord, SessionSummary, ShelterRecord, StartAgentRunPayload, UpdateShelterPayload,
-    UpsertPreparednessPlanPayload, UserProfileResponse, UserRole, VerificationAgentOutput,
-    VerificationOutcome, VerificationRecordView, WeatherObservationRecord,
+    AdminUpdateUserPayload, AgentEventRecord, AgentRunSummary, AiProviderLogRecord,
+    ApiErrorResponse, AssistanceRequestPayload, AssistanceRequestSummary, AssistanceResponse,
+    AuditLogRecord, AuthEventRecord, CreateAlertPayload, CreateDisasterEventPayload,
+    CreateResourcePayload, CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload,
+    DatabaseHealth, DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord,
+    EvidenceAgentOutput, EvidenceQualityState, EvidenceVerificationStatus, IncidentRecord,
+    IngestionProviderStatus, IotSensorIngestPayload, LivenessResponse, NormalizedEvidenceRecord,
+    NotificationRecord, OrganisationMemberView, PreparednessChecklistItem, PreparednessPlanRecord,
+    ProposalRecord, PublicUser, ReadinessResponse, ResidentSensitiveData, ResponseTeamRecord,
+    RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord, StartAgentRunPayload,
+    UpdateShelterPayload, UpsertPreparednessPlanPayload, UserProfileResponse, UserRole,
+    VerificationAgentOutput, VerificationOutcome, VerificationRecordView, WeatherObservationRecord,
 };
 use rescuemesh_identity::{
     AddOrgMemberPayload, AuthSessionResponse, EmailChangeRequestPayload, LoginPayload,
@@ -89,10 +89,15 @@ use utoipa::OpenApi;
         ops_routes::start_agent_run,
         ops_routes::get_agent_run_detail,
         ops_routes::cancel_agent_run,
-        ops_routes::events_stream
+        ops_routes::events_stream,
+        ops_routes::list_my_assistance,
+        ops_routes::list_auth_events,
+        ops_routes::admin_update_user
     ),
     components(schemas(
         ApiErrorResponse,
+        AdminUpdateUserPayload,
+        AuthEventRecord,
         LivenessResponse,
         ReadinessResponse,
         DatabaseHealth,

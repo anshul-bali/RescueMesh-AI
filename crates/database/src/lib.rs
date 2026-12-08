@@ -9,16 +9,16 @@ pub use oracle_repo::{OracleConfig, OracleRepository};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use rescuemesh_domain::{
-    AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord, AppError,
-    AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, CreateAlertPayload,
-    CreateDisasterEventPayload, CreateResourcePayload, CreateResponseTeamPayload,
-    CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth, DisasterEventDetail,
-    EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord, IngestionProviderStatus,
-    IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord, OrganisationMemberView,
-    OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser, ResponseTeamRecord,
-    RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord, UpdateShelterPayload,
-    UpsertPreparednessPlanPayload, UserRole, VerificationOutcome, VerificationRecordView,
-    WeatherObservationRecord,
+    AdminUpdateUserPayload, AgentEventRecord, AgentJobRecord, AgentRunSummary, AiProviderLogRecord,
+    AppError, AssistanceRequestSummary, AssistanceResponse, AuditLogRecord, AuthEventRecord,
+    CreateAlertPayload, CreateDisasterEventPayload, CreateResourcePayload,
+    CreateResponseTeamPayload, CreateRiskZonePayload, CreateShelterPayload, DatabaseHealth,
+    DisasterEventDetail, EmergencyAlertRecord, EmergencyResourceRecord, IncidentRecord,
+    IngestionProviderStatus, IotSensorIngestPayload, NormalizedEvidenceRecord, NotificationRecord,
+    OrganisationMemberView, OutboxEventRecord, PreparednessPlanRecord, ProposalRecord, PublicUser,
+    ResponseTeamRecord, RiskZoneRecord, SensorReadingRecord, SessionSummary, ShelterRecord,
+    UpdateShelterPayload, UpsertPreparednessPlanPayload, UserRole, VerificationOutcome,
+    VerificationRecordView, WeatherObservationRecord,
 };
 
 #[derive(Clone, Debug)]
@@ -414,4 +414,17 @@ pub trait RescueMeshRepository: Send + Sync {
         severity: &str,
         summary: &str,
     ) -> Result<NotificationRecord, AppError>;
+    async fn list_user_assistance_requests(
+        &self,
+        org_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<AssistanceRequestSummary>, AppError>;
+    async fn list_auth_events(&self, org_id: &str) -> Result<Vec<AuthEventRecord>, AppError>;
+    async fn admin_update_user(
+        &self,
+        org_id: &str,
+        target_user_id: &str,
+        actor: &PublicUser,
+        payload: &AdminUpdateUserPayload,
+    ) -> Result<OrganisationMemberView, AppError>;
 }

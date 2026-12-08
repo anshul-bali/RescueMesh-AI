@@ -30,6 +30,13 @@ export function AppShell({
 }: AppShellProps) {
   return (
     <div className="min-h-screen flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-2 focus:left-2 focus:px-3 focus:py-2 focus:rounded focus:bg-light-primary focus:text-pure-white text-label-lg"
+      >
+        Skip to main content
+      </a>
+
       <DemoBanner message={bannerMessage} roleLabel={roleLabel} switchTo={switchTo} />
 
       <div className="flex-1 flex flex-col lg:flex-row">
@@ -42,7 +49,15 @@ export function AppShell({
             rightControls={headerControls}
             showTimestamp={showTimestamp}
           />
-          {noPaddingMain ? children : <main className="p-gutter-lg flex flex-col gap-gutter-lg">{children}</main>}
+          {noPaddingMain ? (
+            <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col">
+              {children}
+            </main>
+          ) : (
+            <main id="main-content" tabIndex={-1} className="p-gutter-lg flex flex-col gap-gutter-lg">
+              {children}
+            </main>
+          )}
         </div>
       </div>
     </div>
